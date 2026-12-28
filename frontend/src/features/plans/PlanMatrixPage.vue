@@ -87,10 +87,17 @@ const filteredProblems = computed(() =>
   }),
 )
 
+interface TopicGroup {
+  key: string
+  label: string
+  problems: MatrixProblemColumn[]
+}
+
 interface SpecialtyGroup {
   key: string
   label: string
   problems: MatrixProblemColumn[]
+  topicGroups: TopicGroup[]
   collapsed: boolean
 }
 
@@ -105,12 +112,26 @@ const specialtyGroups = computed<SpecialtyGroup[]>(() => {
         key,
         label,
         problems: [],
+        topicGroups: [],
         collapsed: collapsedGroups.value.has(key),
       }
       map.set(key, g)
       groups.push(g)
     }
-    map.get(key)!.problems.push(p)
+    const group = map.get(key)!
+    group.problems.push(p)
+
+    const topicLabel = p.topic || '其他'
+    const lastTopic = group.topicGroups[group.topicGroups.length - 1]
+    if (lastTopic && lastTopic.label === topicLabel) {
+      lastTopic.problems.push(p)
+    } else {
+      group.topicGroups.push({
+        key: `${key}:${topicLabel}:${group.topicGroups.length}`,
+        label: topicLabel,
+        problems: [p],
+      })
+    }
   }
   return groups
 })
@@ -369,15 +390,15 @@ onMounted(loadMatrix)
       >
         <thead>
           <!-- Level 1 Header: Specialty groups -->
-          <tr>
+          <tr class="h-[30px]">
             <th
-              rowspan="2"
+              rowspan="3"
               class="sticky left-0 top-0 z-30 w-10 min-w-10 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-2 text-center font-medium text-[var(--muted-foreground)]"
             >
               #
             </th>
             <th
-              rowspan="2"
+              rowspan="3"
               class="sticky left-10 top-0 z-30 w-40 min-w-40 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-3 py-2 text-left font-medium text-[var(--foreground)]"
             >
               <button
@@ -389,7 +410,7 @@ onMounted(loadMatrix)
               </button>
             </th>
             <th
-              rowspan="2"
+              rowspan="3"
               class="sticky left-[200px] top-0 z-30 w-24 min-w-24 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-2 text-right font-medium text-[var(--foreground)]"
             >
               <button
@@ -404,7 +425,7 @@ onMounted(loadMatrix)
             <template v-for="group in specialtyGroups" :key="group.key">
               <th
                 :colspan="group.collapsed ? 1 : group.problems.length"
-                class="sticky top-0 z-20 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-1.5 text-left font-medium text-[var(--foreground)]"
+                class="sticky top-0 z-20 h-[30px] border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 text-left font-medium text-[var(--foreground)]"
               >
                 <button
                   type="button"
@@ -424,19 +445,36 @@ onMounted(loadMatrix)
             </template>
           </tr>
 
-          <!-- Level 2 Header: Individual Problems -->
-          <tr>
-            <template v-for="group in specialtyGroups" :key="`${group.key}-sub`">
+          <!-- Level 2 Header: Topic subgroups -->
+          <tr class="h-[26px]">
+            <template v-for="group in specialtyGroups" :key="`${group.key}-topic`">
               <th
                 v-if="group.collapsed"
-                class="sticky top-[30px] z-20 w-16 min-w-16 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-1.5 py-1.5 text-center text-[11px] font-normal text-[var(--muted-foreground)]"
+                rowspan="2"
+                class="sticky top-[30px] z-20 w-16 min-w-16 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-1.5 text-center text-[11px] font-normal text-[var(--muted-foreground)]"
               >
                 小计
               </th>
+              <template v-else>
+                <th
+                  v-for="tg in group.topicGroups"
+                  :key="tg.key"
+                  :colspan="tg.problems.length"
+                  class="sticky top-[30px] z-20 h-[26px] border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-1.5 text-center text-[11px] font-normal text-[var(--muted-foreground)]"
+                >
+                  <div class="truncate" :title="tg.label">{{ tg.label }}</div>
+                </th>
+              </template>
+            </template>
+          </tr>
+
+          <!-- Level 3 Header: Individual Problems -->
+          <tr class="h-[28px]">
+            <template v-for="group in specialtyGroups" :key="`${group.key}-sub`">
               <th
                 v-for="p in group.collapsed ? [] : group.problems"
                 :key="p.problem_id"
-                class="sticky top-[30px] z-20 w-13 min-w-13 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-1 py-1.5 text-center font-mono text-[11px] font-medium"
+                class="sticky top-[56px] z-20 h-[28px] w-13 min-w-13 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-1 text-center font-mono text-[11px] font-medium"
               >
                 <NTooltip trigger="hover">
                   <template #trigger>
@@ -449,7 +487,9 @@ onMounted(loadMatrix)
                   </template>
                   <div class="text-xs">
                     <div class="font-medium">{{ p.title }}</div>
-                    <div class="opacity-75">{{ p.source_label }} · {{ p.topic || p.specialty }}</div>
+                    <div class="opacity-75">
+                      {{ p.source_label }} · {{ p.specialty }} / {{ p.topic || '其他' }}
+                    </div>
                   </div>
                 </NTooltip>
               </th>
@@ -581,7 +621,7 @@ onMounted(loadMatrix)
         </tfoot>
       </table>
 
-      <!-- TRANSPOSED VIEW: Rows = Problems, Cols = Members -->
+      <!-- TRANSPOSED VIEW: Rows = Problems (2-level vertical hierarchy), Cols = Members -->
       <table
         v-else-if="transposed && matrix"
         class="border-separate border-spacing-0 text-xs"
@@ -589,17 +629,22 @@ onMounted(loadMatrix)
         <thead>
           <tr>
             <th
-              class="sticky left-0 top-0 z-30 w-28 min-w-28 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-3 py-2 text-left font-medium text-[var(--muted-foreground)]"
+              class="sticky left-0 top-0 z-30 w-28 min-w-28 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-2 text-left font-medium text-[var(--foreground)]"
             >
-              章节 / 知识点
+              一级分类
             </th>
             <th
-              class="sticky left-28 top-0 z-30 w-56 min-w-56 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-3 py-2 text-left font-medium text-[var(--foreground)]"
+              class="sticky left-[112px] top-0 z-30 w-24 min-w-24 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-2 text-left font-medium text-[var(--muted-foreground)]"
+            >
+              二级标签
+            </th>
+            <th
+              class="sticky left-[208px] top-0 z-30 w-52 min-w-52 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-3 py-2 text-left font-medium text-[var(--foreground)]"
             >
               题目
             </th>
             <th
-              class="sticky left-[336px] top-0 z-30 w-20 min-w-20 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-2 text-right font-medium text-[var(--foreground)]"
+              class="sticky left-[416px] top-0 z-30 w-20 min-w-20 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-2 text-right font-medium text-[var(--foreground)]"
             >
               通过率
             </th>
@@ -616,69 +661,143 @@ onMounted(loadMatrix)
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="p in filteredProblems"
-            :key="p.problem_id"
-            class="group h-8"
-          >
-            <td
-              class="sticky left-0 z-10 border-b border-r border-[var(--border)] bg-[var(--background)] px-3 text-[11px] text-[var(--muted-foreground)] group-hover:bg-[var(--accent)]"
-            >
-              <div class="truncate">{{ p.specialty || '—' }}</div>
-            </td>
-            <td
-              class="sticky left-28 z-10 border-b border-r border-[var(--border)] bg-[var(--background)] px-3 group-hover:bg-[var(--accent)]"
-            >
-              <RouterLink
-                :to="problemPath(p.source_label, p.remote_problem_key)"
-                class="flex items-center gap-1.5 truncate text-[var(--foreground)] hover:underline"
+          <template v-for="group in specialtyGroups" :key="`t-${group.key}`">
+            <!-- Collapsed specialty summary row -->
+            <tr v-if="group.collapsed" class="h-8">
+              <td
+                class="sticky left-0 z-10 w-28 min-w-28 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 text-left font-medium text-[var(--foreground)]"
               >
-                <span class="font-mono text-[11px] text-[var(--muted-foreground)]">
-                  {{ shortProblemKey(p.remote_problem_key) }}
-                </span>
-                <span class="truncate font-medium">{{ p.title }}</span>
-              </RouterLink>
-            </td>
-            <td
-              class="sticky left-[336px] z-10 border-b border-r border-[var(--border)] bg-[var(--background)] px-2 text-right tabular-nums text-[var(--muted-foreground)] group-hover:bg-[var(--accent)]"
-            >
-              {{ p.solved_count }} ({{ passRateText(p.solved_count, matrix.plan.total_member_count) }})
-            </td>
-            <td
-              v-for="m in filteredMembers"
-              :key="`${p.problem_id}-${m.user_id}`"
-              class="border-b border-r border-[var(--border)] p-0 text-center"
-            >
-              <button
-                type="button"
-                class="flex h-8 w-full items-center justify-center gap-0.5 tabular-nums transition-colors hover:brightness-95"
-                :class="
-                  (() => {
-                    const c = getCell(m.user_id, p.problem_id)
-                    if (!c) return 'bg-transparent text-[var(--muted-foreground)]/40'
-                    if (c.status === 'ac_on_time')
-                      return 'bg-[var(--success-subtle)] text-[var(--success)] font-medium'
-                    if (c.status === 'ac_late')
-                      return 'bg-[var(--warning-subtle)] text-[var(--warning)] font-medium'
-                    return 'bg-[var(--destructive-subtle)] text-[var(--destructive)]'
-                  })()
-                "
-                @click="openCellDrawer(m, p)"
+                <button
+                  type="button"
+                  class="flex max-w-full items-center gap-1 truncate text-[11px] hover:text-[var(--primary)]"
+                  @click="toggleGroup(group.key)"
+                >
+                  <NIcon :size="12"><ChevronRight /></NIcon>
+                  <span class="truncate">{{ group.label }}</span>
+                  <span class="tabular-nums text-[var(--muted-foreground)]">
+                    ({{ group.problems.length }})
+                  </span>
+                </button>
+              </td>
+              <td
+                colspan="3"
+                class="sticky left-[112px] z-10 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-3 text-[11px] text-[var(--muted-foreground)]"
               >
-                <template v-if="getCell(m.user_id, p.problem_id)?.status === 'ac_on_time'">
-                  <NIcon :size="13"><Check /></NIcon>
-                </template>
-                <template v-else-if="getCell(m.user_id, p.problem_id)?.status === 'ac_late'">
-                  <NIcon :size="12"><Clock /></NIcon>
-                </template>
-                <template v-else-if="getCell(m.user_id, p.problem_id)?.status === 'attempted'">
-                  <NIcon :size="12"><X /></NIcon>
-                  <span class="text-[11px]">{{ getCell(m.user_id, p.problem_id)?.attempts }}</span>
-                </template>
-                <span v-else class="text-[11px]">·</span>
-              </button>
-            </td>
-          </tr>
+                小计（已折叠 {{ group.problems.length }} 题）
+              </td>
+              <td
+                v-for="m in filteredMembers"
+                :key="`t-col-${group.key}-${m.user_id}`"
+                class="border-b border-r border-[var(--border)] bg-[var(--background)] px-1.5 text-center tabular-nums text-[var(--muted-foreground)]"
+              >
+                {{ groupSolvedForMember(m.user_id, group) }}/{{ group.problems.length }}
+              </td>
+            </tr>
+
+            <!-- Expanded specialty -> topic -> problem rows -->
+            <template v-else>
+              <template v-for="(tg, tgIdx) in group.topicGroups" :key="`t-${tg.key}`">
+                <tr
+                  v-for="(p, pIdx) in tg.problems"
+                  :key="p.problem_id"
+                  class="group h-8"
+                >
+                  <td
+                    v-if="tgIdx === 0 && pIdx === 0"
+                    :rowspan="group.problems.length"
+                    class="sticky left-0 z-10 w-28 min-w-28 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-2 align-top font-medium text-[var(--foreground)]"
+                  >
+                    <button
+                      type="button"
+                      class="flex max-w-full items-center gap-1 text-left text-[11px] hover:text-[var(--primary)]"
+                      @click="toggleGroup(group.key)"
+                    >
+                      <NIcon :size="12" class="shrink-0"><ChevronDown /></NIcon>
+                      <span class="break-words">{{ group.label }}</span>
+                    </button>
+                    <div class="mt-0.5 pl-4 text-[10px] tabular-nums text-[var(--muted-foreground)]">
+                      {{ group.problems.length }} 题
+                    </div>
+                  </td>
+
+                  <td
+                    v-if="pIdx === 0"
+                    :rowspan="tg.problems.length"
+                    class="sticky left-[112px] z-10 w-24 min-w-24 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-2 align-top text-[11px] text-[var(--muted-foreground)]"
+                  >
+                    <div class="break-words">{{ tg.label }}</div>
+                  </td>
+
+                  <td
+                    class="sticky left-[208px] z-10 w-52 min-w-52 border-b border-r border-[var(--border)] bg-[var(--background)] px-3 group-hover:bg-[var(--accent)]"
+                  >
+                    <RouterLink
+                      :to="problemPath(p.source_label, p.remote_problem_key)"
+                      class="flex items-center gap-1.5 truncate text-[var(--foreground)] hover:underline"
+                    >
+                      <span class="font-mono text-[11px] text-[var(--muted-foreground)]">
+                        {{ shortProblemKey(p.remote_problem_key) }}
+                      </span>
+                      <span class="truncate font-medium">{{ p.title }}</span>
+                    </RouterLink>
+                  </td>
+
+                  <td
+                    class="sticky left-[416px] z-10 w-20 min-w-20 border-b border-r border-[var(--border)] bg-[var(--background)] px-2 text-right tabular-nums text-[var(--muted-foreground)] group-hover:bg-[var(--accent)]"
+                  >
+                    {{ p.solved_count }} ({{ passRateText(p.solved_count, matrix.plan.total_member_count) }})
+                  </td>
+
+                  <td
+                    v-for="m in filteredMembers"
+                    :key="`${p.problem_id}-${m.user_id}`"
+                    class="border-b border-r border-[var(--border)] p-0 text-center"
+                  >
+                    <button
+                      type="button"
+                      class="flex h-8 w-full items-center justify-center gap-0.5 tabular-nums transition-colors hover:brightness-95"
+                      :class="
+                        (() => {
+                          const c = getCell(m.user_id, p.problem_id)
+                          if (!c) return 'bg-transparent text-[var(--muted-foreground)]/40'
+                          if (c.status === 'ac_on_time')
+                            return 'bg-[var(--success-subtle)] text-[var(--success)] font-medium'
+                          if (c.status === 'ac_late')
+                            return 'bg-[var(--warning-subtle)] text-[var(--warning)] font-medium'
+                          return 'bg-[var(--destructive-subtle)] text-[var(--destructive)]'
+                        })()
+                      "
+                      @click="openCellDrawer(m, p)"
+                    >
+                      <template v-if="getCell(m.user_id, p.problem_id)?.status === 'ac_on_time'">
+                        <NIcon :size="13"><Check /></NIcon>
+                        <span
+                          v-if="(getCell(m.user_id, p.problem_id)?.attempts ?? 0) > 1"
+                          class="text-[11px]"
+                        >
+                          {{ getCell(m.user_id, p.problem_id)?.attempts }}
+                        </span>
+                      </template>
+                      <template v-else-if="getCell(m.user_id, p.problem_id)?.status === 'ac_late'">
+                        <NIcon :size="12"><Clock /></NIcon>
+                        <span
+                          v-if="(getCell(m.user_id, p.problem_id)?.attempts ?? 0) > 1"
+                          class="text-[11px]"
+                        >
+                          {{ getCell(m.user_id, p.problem_id)?.attempts }}
+                        </span>
+                      </template>
+                      <template v-else-if="getCell(m.user_id, p.problem_id)?.status === 'attempted'">
+                        <NIcon :size="12"><X /></NIcon>
+                        <span class="text-[11px]">{{ getCell(m.user_id, p.problem_id)?.attempts }}</span>
+                      </template>
+                      <span v-else class="text-[11px]">·</span>
+                    </button>
+                  </td>
+                </tr>
+              </template>
+            </template>
+          </template>
         </tbody>
       </table>
     </div>
