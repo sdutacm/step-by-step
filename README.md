@@ -93,3 +93,7 @@ docker compose exec app python -m app.scripts.seed_steps   # 手动重跑内置�
 - **`app` 只能单实例**：SSE 订阅与判题轮询协程保存在进程内存中，`--workers`、`--scale app=2` 或多副本负载均衡都会导致实时判题状态无法送达。`worker` 可多实例（数据库租约互斥），但当前只有一个任务，无需扩展。
 - **前端必须与后端同源**：`frontend/src/api/client.ts` 固定请求 `/api/v1`，请始终通过 `web` 访问，不要单独暴露 `app`。
 - **HTTPS**：在 `web` 前放置 Caddy / nginx / 云负载均衡终止 TLS 并转发到 `HTTP_BIND` 端口，同时设置 `COOKIE_SECURE=true`。
+
+### 5. Google Analytics (GA4)
+
+前端在 `frontend/src/utils/analytics.ts` 接入 GA4（衡量 ID `G-G5C80D1R0N`），仅生产构建加载，`pnpm dev` 不上报。路由跳转通过 `router.afterEach` 手动发送 `page_view`（`config` 已设 `send_page_view: false`），因此 GA 后台「数据流 → 增强型衡量功能 → 网页浏览量右侧齿轮」里需关闭「根据浏览器历史记录事件判断的页面更改」，避免重复计数。
