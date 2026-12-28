@@ -16,6 +16,18 @@ const zhTW: typeof zhCN = {
   joinWithCode: '憑邀請碼加入組織',
   logout: '退出登入',
   selectOrg: '選擇組織',
+  personalSpace: '個人空間',
+  orgNotFound: {
+    title: '組織不存在或無權存取',
+    description: '無法存取組織「{slug}」，請確認連結是否正確或聯絡組織管理員。',
+    backAction: '返回我的空間',
+  },
+  notFound: {
+    title: '頁面不存在',
+    description: '找不到路徑「{path}」，該頁面可能已被移除或網址有誤。',
+    backAction: '返回上一頁',
+    homeAction: '返回首頁',
+  },
   theme: {
     label: '外觀',
     light: '淺色',

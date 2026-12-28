@@ -50,6 +50,7 @@ from app.db.session import get_db
 from app.services.import_users import commit_member_import, preview_member_import
 
 router = APIRouter(tags=["organizations"])
+_RESERVED_ORG_SLUGS = frozenset({"personal"})
 
 _INVITE_ALPHABET = string.ascii_uppercase + string.digits
 
@@ -152,6 +153,9 @@ async def create_org(
     current_user: Annotated[User, Depends(require_superadmin)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> OrgResponse:
+    if payload.slug.strip().lower() in _RESERVED_ORG_SLUGS:
+        raise AppError(400, "ORG_SLUG_RESERVED", f"组织标识 '{payload.slug}' 为系统保留字段")
+
     existing = (
         await db.execute(select(Organization).where(Organization.slug == payload.slug))
     ).scalar_one_or_none()

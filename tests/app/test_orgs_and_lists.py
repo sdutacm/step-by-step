@@ -31,8 +31,16 @@ async def test_org_lifecycle_invites_and_member_management(
     denied = await api_client.post("/api/v1/orgs", json={"slug": "acm", "name": "ACM"})
     assert denied.status_code == 403
 
-    # Superadmin creates org
+    # Superadmin cannot create org with reserved slug 'personal'
     await _login(api_client, "rootadmin", "admin-password")
+    reserved = await api_client.post(
+        "/api/v1/orgs",
+        json={"slug": "personal", "name": "Personal"},
+    )
+    assert reserved.status_code == 400
+    assert reserved.json()["error"]["code"] == "ORG_SLUG_RESERVED"
+
+    # Superadmin creates org
     created = await api_client.post(
         "/api/v1/orgs",
         json={"slug": "acm-2026", "name": "ACM 集训队", "description": "2026 级"},

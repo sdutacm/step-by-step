@@ -19,6 +19,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type { OrgItem, OrgList } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { orgPath } from '@/utils/orgRoute'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -111,7 +112,7 @@ function confirmDelete(org: OrgItem) {
 
 function openOrgMembers(org: OrgItem) {
   auth.setCurrentOrg(org.id)
-  router.push('/members')
+  router.push(orgPath(org.slug, 'members'))
 }
 
 watch([page, pageSize], loadOrgs, { immediate: true })

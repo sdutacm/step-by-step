@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { NButton, NForm, NFormItem, NInput, useMessage } from 'naive-ui'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError, apiErrorText } from '@/api/client'
+import { defaultOrgHomePath } from '@/utils/orgRoute'
 import BrandMark from '@/components/ui/BrandMark.vue'
 
 const route = useRoute()
@@ -32,7 +33,7 @@ async function handleSubmit() {
     } else if (redirect && redirect.startsWith('/')) {
       await router.replace(redirect)
     } else {
-      await router.replace('/plans')
+      await router.replace(defaultOrgHomePath(auth.currentOrgSlug))
     }
   } catch (err) {
     message.error(err instanceof ApiError ? apiErrorText(err) : t('auth.login.failed'))

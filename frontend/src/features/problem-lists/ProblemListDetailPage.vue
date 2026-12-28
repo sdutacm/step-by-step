@@ -8,6 +8,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type { ProblemListDetail, ProblemListItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { orgPath } from '@/utils/orgRoute'
 import { problemPath } from '@/utils/problemRoute'
 
 const route = useRoute()
@@ -129,7 +130,7 @@ function confirmDelete() {
       try {
         await api.delete(`/problem-lists/${listId.value}`)
         message.success(t('lists.detail.message.deleteDone'))
-        router.push('/lists')
+        router.push(orgPath(auth.currentOrgSlug, 'lists'))
       } catch (err) {
         message.error(
           err instanceof ApiError ? apiErrorText(err) : t('lists.detail.message.deleteFailed'),

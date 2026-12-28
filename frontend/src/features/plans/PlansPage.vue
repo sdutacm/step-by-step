@@ -20,6 +20,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type { OrgMemberList, PlanSummary, ProblemListSummary } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { orgPath } from '@/utils/orgRoute'
 
 const router = useRouter()
 const { t, d } = useI18n()
@@ -109,7 +110,7 @@ async function handleCreate() {
     })
     showCreate.value = false
     message.success(t('plans.created'))
-    router.push(`/plans/${created.id}`)
+    router.push(orgPath(auth.currentOrgSlug, `plans/${created.id}`))
   } catch (err) {
     message.error(err instanceof ApiError ? apiErrorText(err) : t('plans.createFailed'))
   } finally {
@@ -192,7 +193,7 @@ function confirmDelete(plan: PlanSummary) {
           <div>
             <div class="flex items-start justify-between gap-2">
               <RouterLink
-                :to="`/plans/${p.id}`"
+                :to="orgPath(auth.currentOrgSlug, `plans/${p.id}`)"
                 class="text-sm font-semibold text-[var(--foreground)] hover:underline"
               >
                 {{ p.title }}
@@ -234,7 +235,7 @@ function confirmDelete(plan: PlanSummary) {
 
           <div class="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3">
             <RouterLink
-              :to="`/plans/${p.id}`"
+              :to="orgPath(auth.currentOrgSlug, `plans/${p.id}`)"
               class="text-xs font-medium text-[var(--foreground)] hover:underline"
             >
               {{ t('plans.card.openMatrix') }}

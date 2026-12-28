@@ -8,6 +8,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type { ProblemListSummary } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { orgPath } from '@/utils/orgRoute'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -84,7 +85,7 @@ async function handleCreate() {
     showCreate.value = false
     createForm.value = { title: '', description: '', isGlobal: false }
     await loadLists()
-    router.push(`/lists/${created.id}`)
+    router.push(orgPath(auth.currentOrgSlug, `lists/${created.id}`))
   } catch (err) {
     message.error(err instanceof ApiError ? apiErrorText(err) : t('lists.message.createFailed'))
   } finally {
@@ -102,7 +103,7 @@ async function handleClone(list: ProblemListSummary) {
       target_org_id: auth.currentOrgId,
     })
     message.success(t('lists.message.cloneDone'))
-    router.push(`/lists/${cloned.id}`)
+    router.push(orgPath(auth.currentOrgSlug, `lists/${cloned.id}`))
   } catch (err) {
     message.error(err instanceof ApiError ? apiErrorText(err) : t('lists.message.cloneFailed'))
   }
@@ -149,7 +150,7 @@ async function handleClone(list: ProblemListSummary) {
           >
             <div>
               <RouterLink
-                :to="`/lists/${item.id}`"
+                :to="orgPath(auth.currentOrgSlug, `lists/${item.id}`)"
                 class="text-sm font-medium text-[var(--foreground)] hover:underline"
               >
                 {{ item.title }}
@@ -160,7 +161,7 @@ async function handleClone(list: ProblemListSummary) {
             </div>
             <div class="mt-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
               <span class="tabular-nums">{{ t('lists.item.itemCount', { n: item.item_count }) }}</span>
-              <RouterLink :to="`/lists/${item.id}`" class="text-[var(--foreground)] hover:underline">
+              <RouterLink :to="orgPath(auth.currentOrgSlug, `lists/${item.id}`)" class="text-[var(--foreground)] hover:underline">
                 {{ t('lists.action.view') }}
               </RouterLink>
             </div>
@@ -187,7 +188,7 @@ async function handleClone(list: ProblemListSummary) {
             <div>
               <div class="flex items-start justify-between gap-2">
                 <RouterLink
-                  :to="`/lists/${item.id}`"
+                  :to="orgPath(auth.currentOrgSlug, `lists/${item.id}`)"
                   class="text-sm font-medium text-[var(--foreground)] hover:underline"
                 >
                   {{ item.title }}
@@ -209,7 +210,7 @@ async function handleClone(list: ProblemListSummary) {
                 >
                   {{ t('lists.action.clone') }}
                 </NButton>
-                <RouterLink :to="`/lists/${item.id}`" class="text-[var(--foreground)] hover:underline">
+                <RouterLink :to="orgPath(auth.currentOrgSlug, `lists/${item.id}`)" class="text-[var(--foreground)] hover:underline">
                   {{ t('lists.action.view') }}
                 </RouterLink>
               </div>

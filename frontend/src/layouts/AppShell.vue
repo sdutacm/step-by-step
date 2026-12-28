@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, ref, type Component } from 'vue'
+import { computed, h, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NAvatar, NButton, NDropdown, NIcon, NSelect, NTooltip } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
@@ -21,6 +21,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { LOCALE_LABELS, type Locale } from '@/i18n'
 import { useThemeStore, type ThemePreference } from '@/stores/theme'
+import { defaultOrgHomePath, orgPath, PERSONAL_ORG_SLUG } from '@/utils/orgRoute'
 import BrandMark from '@/components/ui/BrandMark.vue'
 
 const route = useRoute()
@@ -28,7 +29,6 @@ const router = useRouter()
 const auth = useAuthStore()
 const theme = useThemeStore()
 const { t, locale } = useI18n()
-const joinModalCode = ref('')
 
 const localeOptions = (Object.keys(LOCALE_LABELS) as Locale[]).map((value) => ({
   label: LOCALE_LABELS[value],
@@ -58,12 +58,16 @@ const themeButtonIcon = computed(() =>
       : Sun,
 )
 
-const orgOptions = computed(() =>
-  auth.activeOrgs.map((o) => ({
+const orgOptions = computed(() => [
+  ...auth.activeOrgs.map((o) => ({
     label: o.name,
-    value: o.org_id,
+    value: o.slug,
   })),
-)
+  {
+    label: t('shell.personalSpace'),
+    value: PERSONAL_ORG_SLUG,
+  },
+])
 
 interface NavItem {
   label: string
@@ -72,75 +76,94 @@ interface NavItem {
   visible: boolean
 }
 
-const navItems = computed<NavItem[]>(() => [
-  {
-    label: t('shell.nav.plans'),
-    to: '/plans',
-    icon: ClipboardList,
-    visible: true,
-  },
-  {
-    label: t('shell.nav.lists'),
-    to: '/lists',
-    icon: ListChecks,
-    visible: true,
-  },
-  {
-    label: t('shell.nav.submissions'),
-    to: '/submissions',
-    icon: History,
-    visible: true,
-  },
-  {
-    label: t('shell.nav.members'),
-    to: '/members',
-    icon: Users,
-    visible: Boolean(auth.currentOrgId && auth.isCurrentOrgAdmin),
-  },
-  {
-    label: t('shell.nav.invites'),
-    to: '/invites',
-    icon: Ticket,
-    visible: Boolean(auth.currentOrgId && auth.isCurrentOrgAdmin),
-  },
-  {
-    label: t('shell.nav.orgs'),
-    to: '/orgs',
-    icon: Building2,
-    visible: Boolean(auth.user?.is_superadmin),
-  },
-  {
-    label: t('shell.nav.logs'),
-    to: '/admin/logs',
-    icon: ScrollText,
-    visible: Boolean(auth.user?.is_superadmin),
-  },
-])
+const navItems = computed<NavItem[]>(() => {
+  const slug = auth.currentOrgSlug
+  return [
+    {
+      label: t('shell.nav.plans'),
+      to: orgPath(slug, 'plans'),
+      icon: ClipboardList,
+      visible: true,
+    },
+    {
+      label: t('shell.nav.lists'),
+      to: orgPath(slug, 'lists'),
+      icon: ListChecks,
+      visible: true,
+    },
+    {
+      label: t('shell.nav.submissions'),
+      to: orgPath(slug, 'submissions'),
+      icon: History,
+      visible: true,
+    },
+    {
+      label: t('shell.nav.members'),
+      to: orgPath(slug, 'members'),
+      icon: Users,
+      visible: Boolean(auth.currentOrgId && auth.isCurrentOrgAdmin),
+    },
+    {
+      label: t('shell.nav.invites'),
+      to: orgPath(slug, 'invites'),
+      icon: Ticket,
+      visible: Boolean(auth.currentOrgId && auth.isCurrentOrgAdmin),
+    },
+    {
+      label: t('shell.nav.orgs'),
+      to: '/orgs',
+      icon: Building2,
+      visible: Boolean(auth.user?.is_superadmin),
+    },
+    {
+      label: t('shell.nav.logs'),
+      to: '/admin/logs',
+      icon: ScrollText,
+      visible: Boolean(auth.user?.is_superadmin),
+    },
+  ]
+})
 
 function isActive(path: string) {
   return route.path === path || route.path.startsWith(`${path}/`)
 }
 
-function handleOrgChange(orgId: number | null) {
-  auth.setCurrentOrg(orgId)
-  if (route.path.startsWith('/plans/')) {
-    router.push('/plans')
+function handleOrgChange(newSlug: string) {
+  if (!auth.setCurrentOrgBySlug(newSlug)) return
+
+  // Only navigate when currently inside an /org/:orgSlug/... route;
+  // global pages (problems, users, bindings, orgs, etc.) stay put.
+  if (typeof route.params.orgSlug !== 'string') return
+
+  const routeName = typeof route.name === 'string' ? route.name : ''
+  const isInvalidCurrentOrg =
+    route.params.orgSlug !== PERSONAL_ORG_SLUG && !auth.findOrgBySlug(route.params.orgSlug)
+
+  if (isInvalidCurrentOrg) {
+    router.push(defaultOrgHomePath(newSlug))
+    return
+  }
+
+  if (routeName === 'plan-matrix') {
+    router.push(orgPath(newSlug, 'plans'))
+  } else if (routeName === 'list-detail') {
+    router.push(orgPath(newSlug, 'lists'))
+  } else if (routeName === 'members' || routeName === 'invites') {
+    if (auth.currentOrgId && auth.isCurrentOrgAdmin) {
+      router.push(orgPath(newSlug, routeName))
+    } else {
+      router.push(defaultOrgHomePath(newSlug))
+    }
+  } else if (routeName === 'plans' || routeName === 'lists' || routeName === 'submissions') {
+    router.push(orgPath(newSlug, routeName))
+  } else {
+    router.push(defaultOrgHomePath(newSlug))
   }
 }
 
 async function handleLogout() {
   await auth.logout()
   router.push('/login')
-}
-
-function goJoinInvite() {
-  const code = joinModalCode.value.trim()
-  if (code) {
-    router.push(`/join/${encodeURIComponent(code)}`)
-    joinModalCode.value = ''
-  } else {
-    router.push('/join')
-  }
 }
 </script>
 
@@ -202,23 +225,13 @@ function goJoinInvite() {
         </div>
 
         <NSelect
-          v-if="orgOptions.length > 0"
-          :value="auth.currentOrgId"
+          :value="auth.currentOrgSlug"
           :options="orgOptions"
           :consistent-menu-width="false"
           size="small"
           :placeholder="t('shell.selectOrg')"
           @update:value="handleOrgChange"
         />
-        <button
-          v-else
-          type="button"
-          class="flex w-full items-center gap-1.5 rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
-          @click="goJoinInvite"
-        >
-          <NIcon :size="14"><KeyRound /></NIcon>
-          <span>{{ t('shell.joinWithCode') }}</span>
-        </button>
       </div>
 
       <!-- Primary Navigation -->

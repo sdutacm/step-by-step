@@ -6,6 +6,7 @@ import { NButton, NForm, NFormItem, NInput, useMessage } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { orgPath } from '@/utils/orgRoute'
 
 const route = useRoute()
 const router = useRouter()
@@ -44,7 +45,7 @@ async function handleJoin() {
     if (res.membership_status === 'active') {
       auth.setCurrentOrg(res.org_id)
       message.success(t('auth.join.success', { name: res.org_name }))
-      router.push('/plans')
+      router.push(orgPath(auth.currentOrgSlug, 'plans'))
     } else {
       message.info(t('auth.join.pending', { name: res.org_name }))
     }
