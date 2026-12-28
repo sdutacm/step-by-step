@@ -92,7 +92,7 @@ def normalize_step_problem(source: str, problem_id: str | int) -> NormalizedProb
             label = "Gym"
         else:
             url = f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
-            label = "CodeForces"
+            label = "Codeforces"
         return NormalizedProblem(
             platform="codeforces",
             remote_problem_key=key,

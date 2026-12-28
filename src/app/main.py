@@ -15,6 +15,7 @@ from app.api.routers import (
     problem_lists,
     problems,
     remote_bindings,
+    stats,
     submissions,
     users,
 )
@@ -87,6 +88,7 @@ def create_app(*, enable_lifespan: bool = False) -> FastAPI:
     app.include_router(remote_bindings.router, prefix="/api/v1")
     app.include_router(submissions.router, prefix="/api/v1")
     app.include_router(plans.router, prefix="/api/v1")
+    app.include_router(stats.router, prefix="/api/v1")
     app.include_router(users.router, prefix="/api/v1")
 
     return app

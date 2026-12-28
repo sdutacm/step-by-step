@@ -1,3 +1,4 @@
+import about from './about'
 import admin from './admin'
 import auth from './auth'
 import bindings from './bindings'
@@ -11,10 +12,12 @@ import orgs from './orgs'
 import plans from './plans'
 import problems from './problems'
 import shell from './shell'
+import stats from './stats'
 import submissions from './submissions'
 import users from './users'
 
 export default {
+  about,
   admin,
   auth,
   bindings,
@@ -28,6 +31,7 @@ export default {
   plans,
   problems,
   shell,
+  stats,
   submissions,
   users,
 }

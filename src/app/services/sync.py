@@ -100,7 +100,7 @@ def _build_problem_from_submission(item: SubmissionResult, remote_key: str) -> P
         return Problem(
             platform=Platform.CODEFORCES.value,
             remote_problem_key=remote_key,
-            source_label="Gym" if is_gym else "CodeForces",
+            source_label="Gym" if is_gym else "Codeforces",
             title=title[:256],
             source_url=url,
             statement_status="pending",

@@ -6,7 +6,6 @@ import { NButton, NForm, NFormItem, NInput, useMessage } from 'naive-ui'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError, apiErrorText } from '@/api/client'
 import { defaultOrgHomePath } from '@/utils/orgRoute'
-import BrandMark from '@/components/ui/BrandMark.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -48,15 +47,9 @@ async function handleSubmit() {
     <div
       class="w-full max-w-sm rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-6"
     >
-      <div class="mb-6">
-        <BrandMark :size="36" class="mb-4 text-[var(--foreground)]" />
-        <h1 class="text-lg font-semibold tracking-tight text-[var(--foreground)]">
-          Step-by-Step
-        </h1>
-        <p class="mt-1 text-xs text-[var(--muted-foreground)]">
-          {{ t('auth.login.subtitle') }}
-        </p>
-      </div>
+      <p class="mb-5 text-sm font-medium text-[var(--foreground)]">
+        {{ t('auth.login.subtitle') }}
+      </p>
 
       <NForm @submit.prevent="handleSubmit">
         <NFormItem :label="t('auth.login.usernameLabel')">
@@ -87,6 +80,18 @@ async function handleSubmit() {
           {{ t('auth.login.submit') }}
         </NButton>
       </NForm>
+
+      <div
+        class="mt-5 flex items-center justify-center gap-4 border-t border-[var(--border)] pt-4 text-xs text-[var(--muted-foreground)]"
+      >
+        <RouterLink to="/stats" class="transition-colors hover:text-[var(--foreground)] hover:underline">
+          {{ t('shell.nav.stats') }}
+        </RouterLink>
+        <span>·</span>
+        <RouterLink to="/about" class="transition-colors hover:text-[var(--foreground)] hover:underline">
+          {{ t('shell.nav.about') }}
+        </RouterLink>
+      </div>
     </div>
   </div>
 </template>

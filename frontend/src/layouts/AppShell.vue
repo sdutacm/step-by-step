@@ -4,12 +4,15 @@ import { useRoute, useRouter } from 'vue-router'
 import { NAvatar, NButton, NDropdown, NIcon, NSelect, NTooltip } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import {
+  BarChart3,
   Building2,
   ClipboardList,
   History,
+  Info,
   KeyRound,
   Link2,
   ListChecks,
+  LogIn,
   LogOut,
   Monitor,
   Moon,
@@ -77,6 +80,23 @@ interface NavItem {
 }
 
 const navItems = computed<NavItem[]>(() => {
+  if (!auth.user) {
+    return [
+      {
+        label: t('shell.nav.stats'),
+        to: '/stats',
+        icon: BarChart3,
+        visible: true,
+      },
+      {
+        label: t('shell.nav.about'),
+        to: '/about',
+        icon: Info,
+        visible: true,
+      },
+    ]
+  }
+
   const slug = auth.currentOrgSlug
   return [
     {
@@ -225,6 +245,7 @@ async function handleLogout() {
         </div>
 
         <NSelect
+          v-if="auth.user"
           :value="auth.currentOrgSlug"
           :options="orgOptions"
           :consistent-menu-width="false"
@@ -252,68 +273,105 @@ async function handleLogout() {
         </RouterLink>
       </nav>
 
-      <!-- Footer: Bindings, Join & Account -->
+      <!-- Footer: Public links, Bindings, Join & Account -->
       <div class="space-y-0.5 border-t border-[var(--border)] px-2 py-2.5">
-        <RouterLink
-          to="/join"
-          class="flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[13px] font-medium transition-colors"
-          :class="
-            isActive('/join')
-              ? 'bg-[var(--muted)] text-[var(--foreground)]'
-              : 'text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]'
-          "
-        >
-          <NIcon :size="16"><KeyRound /></NIcon>
-          <span>{{ t('shell.join') }}</span>
-        </RouterLink>
-
-        <RouterLink
-          to="/bindings"
-          class="flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[13px] font-medium transition-colors"
-          :class="
-            isActive('/bindings')
-              ? 'bg-[var(--muted)] text-[var(--foreground)]'
-              : 'text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]'
-          "
-        >
-          <NIcon :size="16"><Link2 /></NIcon>
-          <span>{{ t('shell.bindings') }}</span>
-        </RouterLink>
-
-        <div class="mt-2 flex items-center justify-between gap-2 px-2 pt-2">
+        <template v-if="auth.user">
           <RouterLink
-            v-if="auth.user"
-            :to="`/users/${encodeURIComponent(auth.user.sdut_username)}`"
-            class="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] px-1 py-1 transition-colors hover:bg-[var(--accent)]"
+            to="/stats"
+            class="flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[13px] font-medium transition-colors"
+            :class="
+              isActive('/stats')
+                ? 'bg-[var(--muted)] text-[var(--foreground)]'
+                : 'text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]'
+            "
           >
-            <NAvatar
-              round
-              :size="26"
-              :src="auth.user.avatar_url || undefined"
-              class="shrink-0"
-            >
-              {{ (auth.user.nickname || auth.user.sdut_username).slice(0, 1).toUpperCase() }}
-            </NAvatar>
-            <div class="min-w-0">
-              <p class="truncate text-xs font-medium text-[var(--foreground)]">
-                {{ auth.user.nickname || auth.user.sdut_username }}
-              </p>
-              <p class="truncate text-[11px] text-[var(--muted-foreground)]">
-                {{ auth.user.sdut_username }}
-              </p>
-            </div>
+            <NIcon :size="16"><BarChart3 /></NIcon>
+            <span>{{ t('shell.nav.stats') }}</span>
           </RouterLink>
-          <NTooltip trigger="hover">
-            <template #trigger>
-              <NButton quaternary size="tiny" @click="handleLogout">
-                <template #icon>
-                  <NIcon :size="14"><LogOut /></NIcon>
-                </template>
-              </NButton>
-            </template>
-            {{ t('shell.logout') }}
-          </NTooltip>
-        </div>
+
+          <RouterLink
+            to="/about"
+            class="flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[13px] font-medium transition-colors"
+            :class="
+              isActive('/about')
+                ? 'bg-[var(--muted)] text-[var(--foreground)]'
+                : 'text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]'
+            "
+          >
+            <NIcon :size="16"><Info /></NIcon>
+            <span>{{ t('shell.nav.about') }}</span>
+          </RouterLink>
+
+          <RouterLink
+            to="/join"
+            class="flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[13px] font-medium transition-colors"
+            :class="
+              isActive('/join')
+                ? 'bg-[var(--muted)] text-[var(--foreground)]'
+                : 'text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]'
+            "
+          >
+            <NIcon :size="16"><KeyRound /></NIcon>
+            <span>{{ t('shell.join') }}</span>
+          </RouterLink>
+
+          <RouterLink
+            to="/bindings"
+            class="flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[13px] font-medium transition-colors"
+            :class="
+              isActive('/bindings')
+                ? 'bg-[var(--muted)] text-[var(--foreground)]'
+                : 'text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]'
+            "
+          >
+            <NIcon :size="16"><Link2 /></NIcon>
+            <span>{{ t('shell.bindings') }}</span>
+          </RouterLink>
+
+          <div class="mt-2 flex items-center justify-between gap-2 px-2 pt-2">
+            <RouterLink
+              :to="`/users/${encodeURIComponent(auth.user.sdut_username)}`"
+              class="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] px-1 py-1 transition-colors hover:bg-[var(--accent)]"
+            >
+              <NAvatar
+                round
+                :size="26"
+                :src="auth.user.avatar_url || undefined"
+                class="shrink-0"
+              >
+                {{ (auth.user.nickname || auth.user.sdut_username).slice(0, 1).toUpperCase() }}
+              </NAvatar>
+              <div class="min-w-0">
+                <p class="truncate text-xs font-medium text-[var(--foreground)]">
+                  {{ auth.user.nickname || auth.user.sdut_username }}
+                </p>
+                <p class="truncate text-[11px] text-[var(--muted-foreground)]">
+                  {{ auth.user.sdut_username }}
+                </p>
+              </div>
+            </RouterLink>
+            <NTooltip trigger="hover">
+              <template #trigger>
+                <NButton quaternary size="tiny" @click="handleLogout">
+                  <template #icon>
+                    <NIcon :size="14"><LogOut /></NIcon>
+                  </template>
+                </NButton>
+              </template>
+              {{ t('shell.logout') }}
+            </NTooltip>
+          </div>
+        </template>
+
+        <template v-else>
+          <RouterLink
+            to="/login"
+            class="flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--accent)]"
+          >
+            <NIcon :size="16"><LogIn /></NIcon>
+            <span>{{ t('shell.login') }}</span>
+          </RouterLink>
+        </template>
       </div>
     </aside>
 

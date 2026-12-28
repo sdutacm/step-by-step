@@ -18,10 +18,8 @@ export const router = createRouter({
         {
           path: '',
           name: 'home',
-          redirect: () => {
-            const auth = useAuthStore()
-            return defaultOrgHomePath(auth.currentOrgSlug)
-          },
+          component: () => import('@/features/public/StatsPage.vue'),
+          meta: { public: true },
         },
         {
           path: 'org/:orgSlug',
@@ -108,9 +106,22 @@ export const router = createRouter({
           component: () => import('@/features/settings/BindingsPage.vue'),
         },
         {
+          path: 'stats',
+          name: 'stats',
+          component: () => import('@/features/public/StatsPage.vue'),
+          meta: { public: true },
+        },
+        {
+          path: 'about',
+          name: 'about',
+          component: () => import('@/features/public/AboutPage.vue'),
+          meta: { public: true },
+        },
+        {
           path: ':pathMatch(.*)*',
           name: 'not-found',
           component: () => import('@/features/errors/NotFoundPage.vue'),
+          meta: { public: true },
         },
       ],
     },
@@ -121,6 +132,10 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (!auth.initialized) {
     await auth.fetchMe()
+  }
+
+  if (to.name === 'home') {
+    return auth.user ? defaultOrgHomePath(auth.currentOrgSlug) : '/stats'
   }
 
   if (to.meta.public) {

@@ -249,7 +249,7 @@ onMounted(loadDetail)
             :options="[
               { label: 'SDUTOJ', value: 'SDUTOJ' },
               { label: 'OpenJudge', value: 'OpenJudge' },
-              { label: 'CodeForces', value: 'CodeForces' },
+              { label: 'Codeforces', value: 'Codeforces' },
               { label: 'Gym', value: 'Gym' },
             ]"
           />

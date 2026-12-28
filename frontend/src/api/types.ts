@@ -423,3 +423,39 @@ export interface PlanMatrix {
   members: MatrixMemberRow[]
   cells: Record<string, MatrixCell>
 }
+
+export interface PlatformStatItem {
+  platform: string
+  problem_count: number
+  submission_count: number
+  ac_count: number
+}
+
+export interface DailySubmissionPoint {
+  date: string
+  total: number
+  ac: number
+}
+
+export interface VerdictStatItem {
+  verdict: string
+  count: number
+}
+
+export interface PublicStatsOverview {
+  total_users: number
+  total_organizations: number
+  total_problems: number
+  total_problem_lists: number
+  total_plans: number
+  total_submissions: number
+  total_ac_submissions: number
+  total_solved_pairs: number
+  active_users_7d: number
+  submissions_7d: number
+  submissions_30d: number
+  platforms: PlatformStatItem[]
+  daily_submissions: DailySubmissionPoint[]
+  verdicts: VerdictStatItem[]
+  generated_at: string
+}

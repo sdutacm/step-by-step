@@ -11,7 +11,7 @@ const auth = useAuthStore()
 const { t } = useI18n()
 
 function goHome() {
-  router.push(defaultOrgHomePath(auth.currentOrgSlug))
+  router.push(auth.user ? defaultOrgHomePath(auth.currentOrgSlug) : '/stats')
 }
 
 function goBack() {

@@ -23,7 +23,7 @@ def test_normalize_step_problem_variants() -> None:
     cf = normalize_step_problem("CodeForces", "2225d")
     assert cf.platform == "codeforces"
     assert cf.remote_problem_key == "2225D"
-    assert cf.source_label == "CodeForces"
+    assert cf.source_label == "Codeforces"
     assert cf.source_url == "https://codeforces.com/problemset/problem/2225/D"
 
     gym = normalize_step_problem("Gym", "100726J")
