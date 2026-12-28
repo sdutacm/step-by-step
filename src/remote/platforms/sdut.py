@@ -318,44 +318,73 @@ class SDUTAdapter(BaseAdapter):
         since: datetime | None = None,
         limit: int = 20,
     ) -> list[SubmissionResult]:
-        payload: dict[str, Any] = {"limit": max(1, limit)}
-        if state.extra.get("sdut_user_id") is not None:
-            payload["userId"] = int(state.extra["sdut_user_id"])
-        elif state.handle:
-            payload["username"] = state.handle
-        if isinstance(problem, SDUTProblemRef):
-            payload["problemId"] = problem.problem_id
-
-        body = await self._api_post(
-            "getSolutionList",
-            payload,
-            cookies=state.cookies,
-            headers=state.headers,
-            retry=True,
-        )
-        if not body.get("success") or not isinstance(body.get("data"), dict):
-            raise ParseError(
-                "Failed to fetch SDUT solution list",
-                platform=self.platform,
-                detail=str(body.get("msg") or ""),
-            )
-
-        rows = body["data"].get("rows") or []
         since_utc = since.astimezone(UTC) if since is not None and since.tzinfo else since
         results: list[SubmissionResult] = []
-        for row in rows:
-            parsed = _parse_sdut_solution(row)
-            if since_utc is not None and parsed.submitted_at is not None:
-                sub_dt = (
-                    parsed.submitted_at
-                    if since_utc.tzinfo
-                    else parsed.submitted_at.replace(tzinfo=None)
+        target_limit = max(1, limit)
+        cursor_lt: int | None = None
+        seen_ids: set[str] = set()
+
+        while len(results) < target_limit:
+            page_size = min(200, target_limit - len(results))
+            payload: dict[str, Any] = {"limit": page_size}
+            if state.extra.get("sdut_user_id") is not None:
+                payload["userId"] = int(state.extra["sdut_user_id"])
+            elif state.handle:
+                payload["username"] = state.handle
+            if isinstance(problem, SDUTProblemRef):
+                payload["problemId"] = problem.problem_id
+            if cursor_lt is not None:
+                payload["lt"] = cursor_lt
+
+            body = await self._api_post(
+                "getSolutionList",
+                payload,
+                cookies=state.cookies,
+                headers=state.headers,
+                retry=True,
+            )
+            if not body.get("success") or not isinstance(body.get("data"), dict):
+                raise ParseError(
+                    "Failed to fetch SDUT solution list",
+                    platform=self.platform,
+                    detail=str(body.get("msg") or ""),
                 )
-                if sub_dt < since_utc:
-                    continue
-            results.append(parsed)
-            if len(results) >= limit:
+
+            rows = body["data"].get("rows") or []
+            if not rows:
                 break
+
+            reached_since = False
+            last_sol_id: int | None = None
+            for row in rows:
+                parsed = _parse_sdut_solution(row)
+                try:
+                    last_sol_id = int(parsed.run_id)
+                except ValueError:
+                    pass
+                if parsed.run_id in seen_ids:
+                    continue
+                seen_ids.add(parsed.run_id)
+
+                if since_utc is not None and parsed.submitted_at is not None:
+                    sub_dt = (
+                        parsed.submitted_at
+                        if since_utc.tzinfo
+                        else parsed.submitted_at.replace(tzinfo=None)
+                    )
+                    if sub_dt < since_utc:
+                        reached_since = True
+                        break
+                results.append(parsed)
+                if len(results) >= target_limit:
+                    break
+
+            if reached_since or len(rows) < page_size or last_sol_id is None:
+                break
+            if cursor_lt is not None and last_sol_id >= cursor_lt:
+                break
+            cursor_lt = last_sol_id
+
         return results
 
     async def _do_list_languages(

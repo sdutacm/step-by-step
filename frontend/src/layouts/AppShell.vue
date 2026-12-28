@@ -16,6 +16,7 @@ import {
 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import BrandMark from '@/components/ui/BrandMark.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -106,9 +107,12 @@ function goJoinInvite() {
       <!-- Brand + Org Switcher -->
       <div class="border-b border-[var(--border)] px-3 py-3">
         <div class="flex items-center justify-between px-1 pb-2.5">
-          <span class="text-sm font-semibold tracking-tight text-[var(--foreground)]">
-            Step-by-Step
-          </span>
+          <div class="flex items-center gap-2">
+            <BrandMark :size="22" class="shrink-0 text-[var(--foreground)]" />
+            <span class="text-sm font-semibold tracking-tight text-[var(--foreground)]">
+              Step-by-Step
+            </span>
+          </div>
           <NTooltip trigger="hover">
             <template #trigger>
               <NButton quaternary size="tiny" @click="theme.toggle">

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { NButton, NForm, NFormItem, NInput, useMessage } from 'naive-ui'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/api/client'
+import BrandMark from '@/components/ui/BrandMark.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -45,6 +46,7 @@ async function handleSubmit() {
       class="w-full max-w-sm rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-6"
     >
       <div class="mb-6">
+        <BrandMark :size="36" class="mb-4 text-[var(--foreground)]" />
         <h1 class="text-lg font-semibold tracking-tight text-[var(--foreground)]">
           Step-by-Step
         </h1>

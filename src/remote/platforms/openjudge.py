@@ -175,6 +175,30 @@ def parse_openjudge_solution_html(
     )
 
 
+def _extract_openjudge_display_name(html: str) -> str | None:
+    """Extract logged-in display name from OpenJudge top toolbar HTML."""
+    soup = BeautifulSoup(html, "lxml")
+    toolbar = soup.select_one("#userToolbar")
+    if toolbar is not None:
+        for a in toolbar.find_all("a", href=True):
+            href = str(a.get("href") or "")
+            text = a.get_text(strip=True)
+            if "/user/" in href and text:
+                return text
+        for a in toolbar.find_all("a"):
+            text = a.get_text(strip=True)
+            href = str(a.get("href") or "")
+            if (
+                text
+                and "/auth/" not in href
+                and "/register/" not in href
+                and "/settings/" not in href
+                and text not in ("登出", "退出", "设置", "登入", "注册", "Logout", "Login")
+            ):
+                return text
+    return None
+
+
 class OpenJudgeAdapter(BaseAdapter):
     """Bailian / OpenJudge (bailian.openjudge.cn) adapter."""
 
@@ -227,12 +251,16 @@ class OpenJudgeAdapter(BaseAdapter):
                 detail=str(body.get("message") if isinstance(body, dict) else body),
             )
 
-        return SessionState(
+        state = SessionState(
             key=key,
             auth_mode="password",
             handle=credentials.username,
             cookies=cookies,
+            extra={"login_email": credentials.username},
         )
+        # Resolve actual OpenJudge display name used by status page userName filter
+        await self._do_check_session(state)
+        return state
 
     async def _do_check_session(self, state: SessionState) -> bool:
         resp = await self._http.get(
@@ -243,7 +271,12 @@ class OpenJudgeAdapter(BaseAdapter):
         for k, v in resp.cookies.items():
             state.cookies[k] = v
         html = resp.text
-        return "/auth/logout/" in html or "logout" in html.lower()
+        logged_in = "/auth/logout/" in html or "logout" in html.lower()
+        if logged_in:
+            display_name = _extract_openjudge_display_name(html)
+            if display_name:
+                state.handle = display_name
+        return logged_in
 
     async def _do_submit(
         self,
@@ -363,21 +396,54 @@ class OpenJudgeAdapter(BaseAdapter):
         since: datetime | None = None,
         limit: int = 20,
     ) -> list[SubmissionResult]:
-        group = problem.group if isinstance(problem, OpenJudgeProblemRef) else "practice"
-        params: dict[str, str] = {}
-        if isinstance(problem, OpenJudgeProblemRef):
-            params["problemNumber"] = problem.problem_id
-        if state.handle:
-            params["userName"] = state.handle
+        # Resolve real display name if missing or still holding login email
+        if not state.handle or "@" in state.handle:
+            await self._do_check_session(state)
 
-        resp = await self._http.get(
-            f"{_OPENJUDGE_BASE}/{group}/status/",
-            params=params,
-            cookies=state.cookies,
-            headers=state.headers,
-        )
-        rows = parse_openjudge_status_html(resp.text, group=group)
-        return rows[:limit]
+        group = problem.group if isinstance(problem, OpenJudgeProblemRef) else "practice"
+        base_params: dict[str, str] = {}
+        if isinstance(problem, OpenJudgeProblemRef):
+            base_params["problemNumber"] = problem.problem_id
+        if state.handle:
+            base_params["userName"] = state.handle
+
+        target_limit = max(1, limit)
+        max_pages = min(50, (target_limit + 14) // 15)
+        results: list[SubmissionResult] = []
+        seen_ids: set[str] = set()
+
+        for page in range(1, max_pages + 1):
+            params = dict(base_params)
+            if page > 1:
+                params["page"] = str(page)
+
+            resp = await self._http.get(
+                f"{_OPENJUDGE_BASE}/{group}/status/",
+                params=params,
+                cookies=state.cookies,
+                headers=state.headers,
+            )
+            page_rows = parse_openjudge_status_html(resp.text, group=group)
+            if not page_rows:
+                break
+
+            added_on_page = 0
+            for r in page_rows:
+                if r.run_id in seen_ids:
+                    continue
+                seen_ids.add(r.run_id)
+                results.append(r)
+                added_on_page += 1
+                if len(results) >= target_limit:
+                    break
+
+            if len(results) >= target_limit or added_on_page == 0:
+                break
+            # Stop if there is no next page link in the pagination bar
+            if f"page={page + 1}" not in resp.text:
+                break
+
+        return results
 
     async def _do_list_languages(
         self,

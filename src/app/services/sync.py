@@ -29,6 +29,17 @@ logger = logging.getLogger(__name__)
 _MANUAL_SYNC_COOLDOWN_SEC = 60.0
 _LAST_USER_SYNC_MONO: dict[tuple[int, str], float] = {}
 
+_FULL_SYNC_LIMIT: dict[Platform, int] = {
+    Platform.SDUT: 5000,
+    Platform.CODEFORCES: 10000,
+    Platform.OPENJUDGE: 600,
+}
+_INCREMENTAL_SYNC_LIMIT: dict[Platform, int] = {
+    Platform.SDUT: 500,
+    Platform.CODEFORCES: 500,
+    Platform.OPENJUDGE: 150,
+}
+
 
 @dataclass
 class SyncStats:
@@ -45,7 +56,8 @@ async def sync_user_platform(
     session_factory: async_sessionmaker[AsyncSession] = async_session_factory,
     adapter_factory: AdapterFactory = default_adapter_factory,
     enforce_cooldown: bool = False,
-    limit: int = 200,
+    full: bool = False,
+    limit: int | None = None,
 ) -> int:
     """Pull remote submissions for (user_id, platform) and update submissions & progress."""
     cooldown_key = (user_id, platform.value)
@@ -71,13 +83,25 @@ async def sync_user_platform(
     if row is None:
         raise AppError(404, "REMOTE_BINDING_NOT_FOUND", "尚未绑定该平台账号")
 
+    is_full = full or row.last_synced_at is None
+    effective_since = None if is_full else row.last_synced_at
+    effective_limit = (
+        limit
+        if limit is not None
+        else (
+            _FULL_SYNC_LIMIT.get(platform, 2000)
+            if is_full
+            else _INCREMENTAL_SYNC_LIMIT.get(platform, 300)
+        )
+    )
+
     adapter = adapter_factory(platform, session_factory)
     try:
         async with adapter:
             results = await adapter.list_submissions(
                 str(user_id),
-                since=row.last_synced_at,
-                limit=limit,
+                since=effective_since,
+                limit=effective_limit,
             )
     except SessionExpiredError as exc:
         row.is_valid = False
