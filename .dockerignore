@@ -1,0 +1,30 @@
+# VCS / editor / OS
+.git
+.idea
+.vscode
+.DS_Store
+
+# Python
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+*.egg-info
+
+# Node
+**/node_modules
+frontend/dist
+
+# Secrets and local state (compose injects .env at runtime; never bake it into an image)
+.env
+.env.*
+logs
+*.db
+
+# Not needed at runtime
+tests
+docs
+brand
+main.py

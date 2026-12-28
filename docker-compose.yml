@@ -1,20 +1,111 @@
+# Step-by-Step stack.
+#
+#   DB only (backend/frontend run on the host, see README):  docker compose up -d postgres
+#   Full stack:                                             docker compose up -d --build
+#
+#   web (nginx: SPA + /api/ reverse proxy) -> app (uvicorn, ONE process) -> postgres
+#   worker (SDUTOJ crawler) ------------------------------------------------> postgres
+#   migrate (one-shot: alembic upgrade head + seed steps) -> postgres, runs before app/worker
+#
+# app must stay a single process: SSE subscriptions and verdict pollers live in process
+# memory (src/app/services/judge.py). Never add `--workers` or `--scale app=2`.
+
+x-backend: &backend
+  build:
+    context: .
+    target: app
+  image: step-by-step/app:local
+  env_file: .env
+  environment:
+    # Inside the compose network the DB host is `postgres`, not localhost; this overrides
+    # DATABASE_URL from .env. Keep POSTGRES_PASSWORD free of URL-special characters.
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sbs}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-step_by_step}
+    # Two processes must not rotate the same log file: log to stdout and let Docker handle it.
+    LOG_FILE_ENABLED: "false"
+    # The crawler runs as its own service below.
+    EMBED_WORKER: "false"
+  init: true
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: sbs-postgres
     environment:
-      POSTGRES_USER: sbs
-      POSTGRES_PASSWORD: sbs
-      POSTGRES_DB: step_by_step
+      POSTGRES_USER: ${POSTGRES_USER:-sbs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-step_by_step}
     ports:
-      - "5432:5432"
+      # Loopback only: host-run dev backend or an SSH tunnel. Never expose the DB publicly.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sbs -d step_by_step"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    # Idempotent, so it re-runs on every `up` and fails loudly if a migration breaks.
+    command: ["sh", "-c", "alembic upgrade head && python -m app.scripts.seed_steps"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    logging: *logging
+
+  app:
+    <<: *backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    logging: *logging
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    logging: *logging
+
+  web:
+    build:
+      context: .
+      target: web
+    image: step-by-step/web:local
+    ports:
+      - "${HTTP_BIND:-80}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    logging: *logging
 
 volumes:
   pgdata:

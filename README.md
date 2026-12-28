@@ -10,6 +10,7 @@
 ```bash
 docker compose up -d postgres
 ```
+（首次需先按 [.env.example](./.env.example) 创建 `.env` 并设置 `POSTGRES_PASSWORD`——compose 对它是必填的；本地沿用示例里的 `sbs`，与开发用 `DATABASE_URL` 一致。）
 
 ### 2. 配置环境变量并初始化数据库
 参考 [.env.example](./.env.example) 在 `.env` 中补充 `DATABASE_URL`、`JWT_SECRET`、`CREDENTIAL_ENCRYPTION_KEY`、`SUPERADMIN_USERNAMES`：
@@ -55,3 +56,40 @@ uv run ruff check src tests alembic
 # 前端类型检查与生产构建
 cd frontend && pnpm build
 ```
+
+## 部署（Docker Compose）
+
+整套服务由 [docker-compose.yml](./docker-compose.yml) 编排，镜像由根目录 [Dockerfile](./Dockerfile) 构建（两个目标：`app` = uv + Python 3.12 后端，`web` = nginx 托管前端构建产物并反代 `/api/`）。
+
+| 服务 | 作用 | 说明 |
+| --- | --- | --- |
+| `postgres` | PostgreSQL 16 | 数据在命名卷 `pgdata`；仅绑定 `127.0.0.1:5432` |
+| `migrate` | 一次性任务 | `alembic upgrade head && python -m app.scripts.seed_steps`，幂等，`app`/`worker` 启动前自动运行 |
+| `app` | FastAPI | 单进程 uvicorn，仅供 `web` 内网访问 |
+| `worker` | SDUTOJ 爬虫 | 同一镜像，`python -m app.worker` |
+| `web` | nginx | [deploy/nginx.conf](./deploy/nginx.conf)：SPA 静态文件 + `/api/` 反代（含 SSE 专用 location） |
+
+### 1. 配置 `.env`
+
+在 `.env` 中设置（参考 [.env.example](./.env.example)）：`POSTGRES_PASSWORD`（必填）、`JWT_SECRET`、`CREDENTIAL_ENCRYPTION_KEY`、`SUPERADMIN_USERNAMES`、`SDUT_CRAWLER_USERNAME/PASSWORD`、`HTTP_BIND`（默认 80）。走 HTTPS 时再设 `COOKIE_SECURE=true`。`DATABASE_URL` 保持 localhost 写法即可——compose 会为容器自动注入指向 `postgres` 的地址。
+
+### 2. 构建并启动
+```bash
+docker compose up -d --build
+docker compose ps                      # migrate 应为 exited(0)，其余 running/healthy
+curl -s http://<host>:${HTTP_BIND}/api/v1/health
+```
+之后更新代码同样执行 `docker compose up -d --build`：新迁移会先在 `migrate` 中执行，成功后才会重启 `app`/`worker`。
+
+### 3. 日常运维
+```bash
+docker compose logs -f app worker      # 日志走 stdout，由 Docker 轮转（json-file, 10m × 5）
+docker compose exec postgres pg_dump -U sbs step_by_step > backup.sql
+docker compose exec app python -m app.scripts.seed_steps   # 手动重跑内置题单同步
+```
+
+### 4. 架构约束
+
+- **`app` 只能单实例**：SSE 订阅与判题轮询协程保存在进程内存中，`--workers`、`--scale app=2` 或多副本负载均衡都会导致实时判题状态无法送达。`worker` 可多实例（数据库租约互斥），但当前只有一个任务，无需扩展。
+- **前端必须与后端同源**：`frontend/src/api/client.ts` 固定请求 `/api/v1`，请始终通过 `web` 访问，不要单独暴露 `app`。
+- **HTTPS**：在 `web` 前放置 Caddy / nginx / 云负载均衡终止 TLS 并转发到 `HTTP_BIND` 端口，同时设置 `COOKIE_SECURE=true`。
