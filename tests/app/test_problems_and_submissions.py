@@ -14,6 +14,7 @@ from app.api.routers.auth import get_sdut_adapter_factory
 from app.api.routers.problems import get_adapter_factory, get_session_factory
 from app.db.models import Organization, OrgMembership, Problem, UserProblemProgress
 from app.main import create_app
+from app.services.problem_languages import clear_languages_cache
 from remote.base import BaseAdapter
 from remote.crypto import CredentialCipher
 from remote.models import Platform
@@ -23,6 +24,7 @@ from remote.store import SessionStore
 
 def make_full_sdut_mock_transport(
     valid_users: dict[str, dict[str, object]],
+    counters: dict[str, int] | None = None,
 ) -> httpx2.MockTransport:
     poll_count = {"n": 0}
     base_transport = make_mock_sdut_transport(valid_users)
@@ -48,6 +50,8 @@ def make_full_sdut_mock_transport(
                 },
             )
         if path.endswith("/api/getLanguageConfig"):
+            if counters is not None:
+                counters["getLanguageConfig"] = counters.get("getLanguageConfig", 0) + 1
             return httpx2.Response(
                 200,
                 json={
@@ -93,10 +97,13 @@ async def full_api_client(
 ) -> httpx.AsyncClient:
     from app.db.session import get_db
 
+    clear_languages_cache()
     users = dict(mock_sdut_users)
     users["bob"] = {"password": "bobpw", "userId": 1002, "nickname": "Bob", "avatar": None}
-    transport = make_full_sdut_mock_transport(users)
+    counters: dict[str, int] = {}
+    transport = make_full_sdut_mock_transport(users, counters=counters)
     app = create_app()
+    app.state.mock_counters = counters
 
     async def override_get_db():
         async with db_session_factory() as session:
@@ -147,23 +154,30 @@ async def test_problem_statement_fetch_sanitize_and_languages(
         "/api/v1/auth/login", json={"username": "alice", "password": "secret"}
     )
 
-    detail = await full_api_client.get(f"/api/v1/problems/{prob.id}")
+    detail = await full_api_client.get("/api/v1/problems/SDUTOJ/1000")
     assert detail.status_code == 200
     body = detail.json()
+    assert body["id"] == prob.id
     assert body["statement_status"] == "ready"
     assert body["time_limit_ms"] == 1000
     assert "<script>" not in body["statement"]["description_html"]
     assert "Compute a+b" in body["statement"]["description_html"]
     assert body["statement"]["samples"] == [{"input": "1 2", "output": "3"}]
 
-    langs = await full_api_client.get(f"/api/v1/problems/{prob.id}/languages")
+    langs = await full_api_client.get("/api/v1/problems/SDUTOJ/1000/languages")
     assert langs.status_code == 200
     assert [lang["id"] for lang in langs.json()] == ["C++", "Python3"]
 
-    # Opening an unseeded problem by key auto-creates it in DB and fetches statement
-    by_key = await full_api_client.get("/api/v1/problems/by-key/SDUTOJ/1005")
-    assert by_key.status_code == 200
-    bk_data = by_key.json()
+    # Another SDUT problem reuses the platform language cache without re-fetching remotely
+    langs_cached = await full_api_client.get("/api/v1/problems/SDUTOJ/1152/languages")
+    assert langs_cached.status_code == 200
+    assert [lang["id"] for lang in langs_cached.json()] == ["C++", "Python3"]
+    assert full_api_client._transport.app.state.mock_counters.get("getLanguageConfig") == 1
+
+    # Opening an unseeded problem by source/remote_id auto-creates it in DB and fetches statement
+    unseeded = await full_api_client.get("/api/v1/problems/SDUTOJ/1005")
+    assert unseeded.status_code == 200
+    bk_data = unseeded.json()
     assert bk_data["platform"] == "sdut"
     assert bk_data["remote_problem_key"] == "1005"
     assert bk_data["statement_status"] == "ready"

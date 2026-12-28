@@ -17,13 +17,13 @@ from app.core.errors import AppError
 from app.db.base import utcnow
 from app.db.models import OrgMembership, Problem, User
 from app.db.session import async_session_factory, get_db
+from app.services.problem_languages import get_problem_languages
 from app.services.problem_statement import fetch_and_cache_statement
 from app.services.remote_factory import (
     AdapterFactory,
     default_adapter_factory,
-    problem_to_ref,
 )
-from app.services.steps_sync import normalize_step_problem
+from app.services.steps_sync import NormalizedProblem, normalize_step_problem
 from remote.exceptions import RemoteError
 from remote.models import Capability, Platform
 from remote.registry import default_registry
@@ -37,6 +37,13 @@ def get_adapter_factory() -> AdapterFactory:
 
 def get_session_factory() -> async_sessionmaker[AsyncSession]:
     return async_session_factory
+
+
+def _resolve_problem_key(source: str, remote_id: str) -> NormalizedProblem:
+    try:
+        return normalize_step_problem(source, remote_id)
+    except ValueError as exc:
+        raise AppError(400, "INVALID_PROBLEM_KEY", f"无法识别的题目编号：{exc}") from exc
 
 
 def _problem_to_response(prob: Problem) -> ProblemDetailResponse:
@@ -79,8 +86,82 @@ def _problem_to_response(prob: Problem) -> ProblemDetailResponse:
     )
 
 
-@router.get("/by-key/{source}/{remote_id:path}", response_model=ProblemDetailResponse)
-async def get_or_create_problem_by_key(
+@router.get(
+    "/{source}/{remote_id:path}/languages",
+    response_model=list[LanguageOptionSchema],
+)
+async def list_problem_languages(
+    source: str,
+    remote_id: str,
+    _user: Annotated[User, Depends(get_current_user)],
+    adapter_factory: Annotated[AdapterFactory, Depends(get_adapter_factory)],
+    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
+) -> list[LanguageOptionSchema]:
+    norm = _resolve_problem_key(source, remote_id)
+
+    try:
+        langs = await get_problem_languages(
+            platform=Platform(norm.platform),
+            remote_problem_key=norm.remote_problem_key,
+            adapter_factory=adapter_factory,
+            session_factory=session_factory,
+        )
+    except RemoteError as exc:
+        raise AppError(502, "REMOTE_LANGUAGES_FAILED", f"获取编译语言列表失败：{exc}") from exc
+
+    return [
+        LanguageOptionSchema(id=lang.id, name=lang.name, compiler=lang.compiler) for lang in langs
+    ]
+
+
+@router.post(
+    "/{source}/{remote_id:path}/refresh-statement",
+    response_model=ProblemDetailResponse,
+)
+async def refresh_problem_statement(
+    source: str,
+    remote_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    adapter_factory: Annotated[AdapterFactory, Depends(get_adapter_factory)],
+    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
+) -> ProblemDetailResponse:
+    if not current_user.is_superadmin:
+        is_any_org_admin = (
+            await db.execute(
+                select(OrgMembership.id).where(
+                    OrgMembership.user_id == current_user.id,
+                    OrgMembership.role == "org_admin",
+                    OrgMembership.status == "active",
+                )
+            )
+        ).first()
+        if is_any_org_admin is None:
+            raise AppError(403, "ADMIN_REQUIRED", "仅管理员可强制刷新题面缓存")
+
+    norm = _resolve_problem_key(source, remote_id)
+    prob = (
+        await db.execute(
+            select(Problem).where(
+                Problem.platform == norm.platform,
+                Problem.remote_problem_key == norm.remote_problem_key,
+            )
+        )
+    ).scalar_one_or_none()
+    if prob is None:
+        raise AppError(404, "PROBLEM_NOT_FOUND", "题目不存在")
+
+    prob = await fetch_and_cache_statement(
+        db,
+        prob,
+        session_factory=session_factory,
+        adapter_factory=adapter_factory,
+    )
+    return _problem_to_response(prob)
+
+
+@router.get("/{source}/{remote_id:path}", response_model=ProblemDetailResponse)
+async def get_problem(
     source: str,
     remote_id: str,
     _user: Annotated[User, Depends(get_current_user)],
@@ -89,10 +170,7 @@ async def get_or_create_problem_by_key(
     session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
     auto_fetch: bool = Query(default=True),
 ) -> ProblemDetailResponse:
-    try:
-        norm = normalize_step_problem(source, remote_id)
-    except ValueError as exc:
-        raise AppError(400, "INVALID_PROBLEM_KEY", f"无法识别的题目编号：{exc}") from exc
+    norm = _resolve_problem_key(source, remote_id)
 
     prob = (
         await db.execute(
@@ -129,87 +207,3 @@ async def get_or_create_problem_by_key(
         )
 
     return _problem_to_response(prob)
-
-
-@router.get("/{problem_id}", response_model=ProblemDetailResponse)
-async def get_problem(
-    problem_id: int,
-    _user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-    adapter_factory: Annotated[AdapterFactory, Depends(get_adapter_factory)],
-    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
-    auto_fetch: bool = Query(default=True),
-) -> ProblemDetailResponse:
-    prob = (await db.execute(select(Problem).where(Problem.id == problem_id))).scalar_one_or_none()
-    if prob is None:
-        raise AppError(404, "PROBLEM_NOT_FOUND", "题目不存在")
-
-    if auto_fetch and prob.statement_status == "pending":
-        prob = await fetch_and_cache_statement(
-            db,
-            prob,
-            session_factory=session_factory,
-            adapter_factory=adapter_factory,
-        )
-
-    return _problem_to_response(prob)
-
-
-@router.post("/{problem_id}/refresh-statement", response_model=ProblemDetailResponse)
-async def refresh_problem_statement(
-    problem_id: int,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-    adapter_factory: Annotated[AdapterFactory, Depends(get_adapter_factory)],
-    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
-) -> ProblemDetailResponse:
-    if not current_user.is_superadmin:
-        is_any_org_admin = (
-            await db.execute(
-                select(OrgMembership.id).where(
-                    OrgMembership.user_id == current_user.id,
-                    OrgMembership.role == "org_admin",
-                    OrgMembership.status == "active",
-                )
-            )
-        ).first()
-        if is_any_org_admin is None:
-            raise AppError(403, "ADMIN_REQUIRED", "仅管理员可强制刷新题面缓存")
-
-    prob = (await db.execute(select(Problem).where(Problem.id == problem_id))).scalar_one_or_none()
-    if prob is None:
-        raise AppError(404, "PROBLEM_NOT_FOUND", "题目不存在")
-
-    prob = await fetch_and_cache_statement(
-        db,
-        prob,
-        session_factory=session_factory,
-        adapter_factory=adapter_factory,
-    )
-    return _problem_to_response(prob)
-
-
-@router.get("/{problem_id}/languages", response_model=list[LanguageOptionSchema])
-async def list_problem_languages(
-    problem_id: int,
-    _user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-    adapter_factory: Annotated[AdapterFactory, Depends(get_adapter_factory)],
-    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
-) -> list[LanguageOptionSchema]:
-    prob = (await db.execute(select(Problem).where(Problem.id == problem_id))).scalar_one_or_none()
-    if prob is None:
-        raise AppError(404, "PROBLEM_NOT_FOUND", "题目不存在")
-
-    platform = Platform(prob.platform)
-    ref = problem_to_ref(prob.platform, prob.remote_problem_key)
-    adapter = adapter_factory(platform, session_factory)
-    try:
-        async with adapter:
-            langs = await adapter.list_languages(problem=ref)
-    except RemoteError as exc:
-        raise AppError(502, "REMOTE_LANGUAGES_FAILED", f"获取编译语言列表失败：{exc}") from exc
-
-    return [
-        LanguageOptionSchema(id=lang.id, name=lang.name, compiler=lang.compiler) for lang in langs
-    ]

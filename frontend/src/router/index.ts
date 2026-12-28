@@ -37,11 +37,6 @@ export const router = createRouter({
         },
         {
           path: 'problems/:source/:remoteId',
-          name: 'problem-by-key',
-          component: () => import('@/features/problems/ProblemDetailPage.vue'),
-        },
-        {
-          path: 'problems/:problemId(\\d+)',
           name: 'problem-detail',
           component: () => import('@/features/problems/ProblemDetailPage.vue'),
         },
