@@ -148,6 +148,7 @@ onMounted(loadDetail)
           v-model:value="specialtyFilter"
           size="small"
           clearable
+          :consistent-menu-width="false"
           placeholder="全部章节"
           class="w-44"
           :options="specialtyOptions"

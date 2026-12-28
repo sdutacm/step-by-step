@@ -308,6 +308,7 @@ onBeforeUnmount(closeSse)
             <NSelect
               v-model:value="selectedLang"
               size="small"
+              :consistent-menu-width="false"
               placeholder="选择语言"
               class="w-48"
               :options="languages.map((l) => ({ label: l.name, value: l.id }))"

@@ -5,6 +5,7 @@ import { NButton, NIcon, NSelect, NTooltip } from 'naive-ui'
 import {
   Building2,
   ClipboardList,
+  History,
   KeyRound,
   Link2,
   ListChecks,
@@ -49,6 +50,12 @@ const navItems = computed<NavItem[]>(() => [
     label: '题单',
     to: '/lists',
     icon: ListChecks,
+    visible: true,
+  },
+  {
+    label: '提交记录',
+    to: '/submissions',
+    icon: History,
     visible: true,
   },
   {
@@ -132,6 +139,7 @@ function goJoinInvite() {
           v-if="orgOptions.length > 0"
           :value="auth.currentOrgId"
           :options="orgOptions"
+          :consistent-menu-width="false"
           size="small"
           placeholder="选择组织"
           @update:value="handleOrgChange"

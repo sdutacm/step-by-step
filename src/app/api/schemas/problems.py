@@ -90,3 +90,33 @@ class SubmissionResponse(BaseModel):
     submitted_at: datetime
     can_view_code: bool = False
     code: str | None = None
+
+
+class SubmissionFeedItem(BaseModel):
+    id: int
+    user_id: int
+    sdut_username: str
+    display_name: str
+    student_id: str
+    problem_id: int
+    platform: str
+    source_label: str
+    remote_problem_key: str
+    problem_title: str
+    remote_run_id: str
+    source: str
+    verdict: str
+    raw_verdict: str
+    language: str | None
+    time_ms: int | None
+    memory_kb: int | None
+    remote_url: str | None
+    submitted_at: datetime
+    can_view_code: bool = False
+
+
+class SubmissionFeedResponse(BaseModel):
+    items: list[SubmissionFeedItem]
+    total: int
+    page: int
+    page_size: int

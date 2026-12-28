@@ -6,12 +6,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.deps import get_current_user
+from app.api.deps import get_active_membership, get_current_user
 from app.api.routers.problems import get_adapter_factory, get_session_factory
-from app.api.schemas.problems import SubmissionCreateRequest, SubmissionResponse
+from app.api.schemas.problems import (
+    SubmissionCreateRequest,
+    SubmissionFeedItem,
+    SubmissionFeedResponse,
+    SubmissionResponse,
+)
 from app.core.errors import AppError
 from app.db.models import OrgMembership, Problem, Submission, User
 from app.db.session import get_db
@@ -148,6 +153,171 @@ async def list_submissions(
         )
     ).scalars().all()
     return [_sub_to_response(s, include_code=can_view_code) for s in subs]
+
+
+@router.get("/feed", response_model=SubmissionFeedResponse)
+async def list_submissions_feed(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    org_id: int | None = Query(default=None),
+    only_mine: bool = Query(default=False),
+    platform: str | None = Query(default=None),
+    verdict: str | None = Query(default=None),
+    source: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=30, ge=1, le=100),
+) -> SubmissionFeedResponse:
+    # Determine visible user scope and admin orgs for code visibility
+    admin_org_ids: set[int] = set()
+    if not current_user.is_superadmin:
+        admin_org_ids = set(
+            (
+                await db.execute(
+                    select(OrgMembership.org_id).where(
+                        OrgMembership.user_id == current_user.id,
+                        OrgMembership.role == "org_admin",
+                        OrgMembership.status == "active",
+                    )
+                )
+            ).scalars().all()
+        )
+
+    member_meta_by_uid: dict[int, tuple[str, str]] = {}
+    admin_visible_uids: set[int] = set()
+
+    if only_mine:
+        allowed_user_ids: list[int] = [current_user.id]
+        if org_id is not None:
+            mem = await get_active_membership(db, org_id, current_user.id)
+            if mem is not None:
+                member_meta_by_uid[current_user.id] = (mem.display_name, mem.student_id)
+    elif org_id is not None:
+        if not current_user.is_superadmin:
+            my_mem = await get_active_membership(db, org_id, current_user.id)
+            if my_mem is None:
+                raise AppError(403, "ORG_ACCESS_DENIED", "你不是该组织的成员")
+        org_mems = (
+            await db.execute(
+                select(OrgMembership).where(
+                    OrgMembership.org_id == org_id,
+                    OrgMembership.status == "active",
+                )
+            )
+        ).scalars().all()
+        allowed_user_ids = [m.user_id for m in org_mems]
+        for m in org_mems:
+            member_meta_by_uid[m.user_id] = (m.display_name, m.student_id)
+        if current_user.is_superadmin or org_id in admin_org_ids:
+            admin_visible_uids = set(allowed_user_ids)
+    else:
+        my_org_ids = (
+            await db.execute(
+                select(OrgMembership.org_id).where(
+                    OrgMembership.user_id == current_user.id,
+                    OrgMembership.status == "active",
+                )
+            )
+        ).scalars().all()
+        if not my_org_ids:
+            allowed_user_ids = [current_user.id]
+        else:
+            peer_mems = (
+                await db.execute(
+                    select(OrgMembership).where(
+                        OrgMembership.org_id.in_(my_org_ids),
+                        OrgMembership.status == "active",
+                    )
+                )
+            ).scalars().all()
+            allowed_set: set[int] = {current_user.id}
+            for m in peer_mems:
+                allowed_set.add(m.user_id)
+                if m.user_id not in member_meta_by_uid and (m.display_name or m.student_id):
+                    member_meta_by_uid[m.user_id] = (m.display_name, m.student_id)
+                if current_user.is_superadmin or m.org_id in admin_org_ids:
+                    admin_visible_uids.add(m.user_id)
+            allowed_user_ids = list(allowed_set)
+
+    if not allowed_user_ids:
+        return SubmissionFeedResponse(items=[], total=0, page=page, page_size=page_size)
+
+    base_stmt = (
+        select(Submission, User, Problem)
+        .join(User, User.id == Submission.user_id)
+        .join(Problem, Problem.id == Submission.problem_id)
+        .where(Submission.user_id.in_(allowed_user_ids))
+    )
+    if platform:
+        base_stmt = base_stmt.where(Submission.platform == platform)
+    if verdict:
+        base_stmt = base_stmt.where(Submission.verdict == verdict)
+    if source:
+        base_stmt = base_stmt.where(Submission.source == source)
+    if search and search.strip():
+        q = f"%{search.strip()}%"
+        matched_member_uids = [
+            uid
+            for uid, (dname, sid) in member_meta_by_uid.items()
+            if search.strip().lower() in dname.lower() or search.strip().lower() in sid.lower()
+        ]
+        search_conds = [
+            User.sdut_username.ilike(q),
+            User.nickname.ilike(q),
+            Problem.title.ilike(q),
+            Problem.remote_problem_key.ilike(q),
+        ]
+        if matched_member_uids:
+            search_conds.append(Submission.user_id.in_(matched_member_uids))
+        base_stmt = base_stmt.where(or_(*search_conds))
+
+    total = (
+        await db.execute(select(func.count()).select_from(base_stmt.subquery()))
+    ).scalar_one()
+
+    rows = (
+        await db.execute(
+            base_stmt.order_by(Submission.submitted_at.desc(), Submission.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+    ).all()
+
+    items: list[SubmissionFeedItem] = []
+    for sub, user, prob in rows:
+        dname, sid = member_meta_by_uid.get(user.id, ("", ""))
+        display_name = dname or user.nickname or user.sdut_username
+        can_view = sub.code is not None and (
+            current_user.is_superadmin
+            or sub.user_id == current_user.id
+            or sub.user_id in admin_visible_uids
+        )
+        items.append(
+            SubmissionFeedItem(
+                id=sub.id,
+                user_id=user.id,
+                sdut_username=user.sdut_username,
+                display_name=display_name,
+                student_id=sid,
+                problem_id=prob.id,
+                platform=prob.platform,
+                source_label=prob.source_label,
+                remote_problem_key=prob.remote_problem_key,
+                problem_title=prob.title,
+                remote_run_id=sub.remote_run_id,
+                source=sub.source,
+                verdict=sub.verdict,
+                raw_verdict=sub.raw_verdict,
+                language=sub.language,
+                time_ms=sub.time_ms,
+                memory_kb=sub.memory_kb,
+                remote_url=sub.remote_url,
+                submitted_at=sub.submitted_at,
+                can_view_code=can_view,
+            )
+        )
+
+    return SubmissionFeedResponse(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/{submission_id}", response_model=SubmissionResponse)

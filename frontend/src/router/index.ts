@@ -41,6 +41,11 @@ export const router = createRouter({
           component: () => import('@/features/problems/ProblemDetailPage.vue'),
         },
         {
+          path: 'submissions',
+          name: 'submissions',
+          component: () => import('@/features/submissions/SubmissionsPage.vue'),
+        },
+        {
           path: 'members',
           name: 'members',
           component: () => import('@/features/orgs/MembersPage.vue'),

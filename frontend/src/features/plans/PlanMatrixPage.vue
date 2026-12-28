@@ -278,6 +278,7 @@ onMounted(loadMatrix)
           v-model:value="listFilter"
           size="small"
           clearable
+          :consistent-menu-width="false"
           placeholder="全部题单"
           class="w-36"
           :options="listOptions"
@@ -287,6 +288,7 @@ onMounted(loadMatrix)
           v-model:value="specialtyFilter"
           size="small"
           clearable
+          :consistent-menu-width="false"
           placeholder="全部章节"
           class="w-36"
           :options="specialtyOptions"

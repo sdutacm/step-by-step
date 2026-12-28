@@ -1,0 +1,357 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import {
+  NButton,
+  NDrawer,
+  NDrawerContent,
+  NIcon,
+  NInput,
+  NPagination,
+  NSelect,
+  NSwitch,
+  NTag,
+  useMessage,
+} from 'naive-ui'
+import { Copy, ExternalLink, RefreshCw } from 'lucide-vue-next'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import { api, ApiError } from '@/api/client'
+import type { SubmissionFeedItem, SubmissionFeedResponse, SubmissionItem } from '@/api/types'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+const message = useMessage()
+
+const items = ref<SubmissionFeedItem[]>([])
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(30)
+const loading = ref(false)
+
+// Filters
+const onlyMine = ref(false)
+const platformFilter = ref<string | null>(null)
+const verdictFilter = ref<string | null>(null)
+const sourceFilter = ref<string | null>(null)
+const search = ref('')
+
+// Code detail drawer
+const drawerOpen = ref(false)
+const drawerLoading = ref(false)
+const drawerMeta = ref<SubmissionFeedItem | null>(null)
+const drawerDetail = ref<SubmissionItem | null>(null)
+
+const subtitle = computed(() => {
+  const scope = onlyMine.value
+    ? '仅看自己'
+    : auth.currentOrg
+      ? `${auth.currentOrg.name} 成员`
+      : '全部可见记录'
+  return `${scope} · 共 ${total.value} 条`
+})
+
+function verdictTagType(verdict: string): 'success' | 'warning' | 'error' | 'default' {
+  if (verdict === 'AC') return 'success'
+  if (verdict === 'PENDING' || verdict === 'JUDGING') return 'warning'
+  if (verdict === 'UNKNOWN') return 'default'
+  return 'error'
+}
+
+function shortProblemKey(key: string) {
+  return key.replace(/^practice:/, '')
+}
+
+async function loadFeed() {
+  loading.value = true
+  try {
+    const params = new URLSearchParams({
+      page: String(page.value),
+      page_size: String(pageSize.value),
+      only_mine: String(onlyMine.value),
+    })
+    if (auth.currentOrgId && !onlyMine.value) {
+      params.set('org_id', String(auth.currentOrgId))
+    }
+    if (platformFilter.value) params.set('platform', platformFilter.value)
+    if (verdictFilter.value) params.set('verdict', verdictFilter.value)
+    if (sourceFilter.value) params.set('source', sourceFilter.value)
+    if (search.value.trim()) params.set('search', search.value.trim())
+
+    const res = await api.get<SubmissionFeedResponse>(`/submissions/feed?${params}`)
+    items.value = res.items
+    total.value = res.total
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '加载提交记录失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(
+  [() => auth.currentOrgId, onlyMine, platformFilter, verdictFilter, sourceFilter],
+  () => {
+    page.value = 1
+    loadFeed()
+  },
+  { immediate: true },
+)
+
+watch([page, pageSize], loadFeed)
+
+async function openCodeDrawer(item: SubmissionFeedItem) {
+  drawerMeta.value = item
+  drawerDetail.value = null
+  drawerOpen.value = true
+  drawerLoading.value = true
+  try {
+    drawerDetail.value = await api.get<SubmissionItem>(`/submissions/${item.id}`)
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '加载代码失败')
+  } finally {
+    drawerLoading.value = false
+  }
+}
+
+async function copyCode(code: string) {
+  await navigator.clipboard.writeText(code)
+  message.success('已复制代码')
+}
+</script>
+
+<template>
+  <div class="flex h-full flex-col overflow-hidden">
+    <PageHeader title="提交记录" :subtitle="subtitle">
+      <template #actions>
+        <label class="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-[var(--foreground)]">
+          <NSwitch v-model:value="onlyMine" size="small" />
+          <span class="whitespace-nowrap">只看自己</span>
+        </label>
+        <NSelect
+          v-model:value="platformFilter"
+          size="small"
+          clearable
+          :consistent-menu-width="false"
+          placeholder="平台"
+          class="!w-24 shrink-0"
+          :options="[
+            { label: 'SDUTOJ', value: 'sdut' },
+            { label: 'OpenJudge', value: 'openjudge' },
+            { label: 'Codeforces', value: 'codeforces' },
+          ]"
+        />
+        <NSelect
+          v-model:value="verdictFilter"
+          size="small"
+          clearable
+          :consistent-menu-width="false"
+          placeholder="结果"
+          class="!w-22 shrink-0"
+          :options="[
+            { label: 'AC', value: 'AC' },
+            { label: 'WA', value: 'WA' },
+            { label: 'TLE', value: 'TLE' },
+            { label: 'MLE', value: 'MLE' },
+            { label: 'RE', value: 'RE' },
+            { label: 'CE', value: 'CE' },
+            { label: 'PENDING', value: 'PENDING' },
+          ]"
+        />
+        <NSelect
+          v-model:value="sourceFilter"
+          size="small"
+          clearable
+          :consistent-menu-width="false"
+          placeholder="来源"
+          class="!w-22 shrink-0"
+          :options="[
+            { label: '站内提交', value: 'site' },
+            { label: '远程同步', value: 'remote_sync' },
+          ]"
+        />
+        <NInput
+          v-model:value="search"
+          size="small"
+          clearable
+          placeholder="搜索成员 / 题目"
+          class="!w-36 shrink-0"
+          @keyup.enter="
+            () => {
+              page = 1
+              loadFeed()
+            }
+          "
+          @clear="
+            () => {
+              page = 1
+              loadFeed()
+            }
+          "
+        />
+        <NButton size="small" quaternary :loading="loading" @click="loadFeed">
+          <template #icon><NIcon :size="14"><RefreshCw /></NIcon></template>
+        </NButton>
+      </template>
+    </PageHeader>
+
+    <div class="flex-1 overflow-y-auto px-6 py-4">
+      <EmptyState
+        v-if="!loading && items.length === 0"
+        title="暂无提交记录"
+        description="调整筛选条件，或在题目页面提交代码、在账号绑定页同步远程记录。"
+      />
+
+      <div
+        v-else
+        class="overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)]"
+      >
+        <table class="w-full border-collapse text-left text-[13px]">
+          <thead>
+            <tr
+              class="border-b border-[var(--border)] bg-[var(--sidebar)] text-xs text-[var(--muted-foreground)]"
+            >
+              <th class="px-4 py-2 font-medium">提交时间</th>
+              <th class="px-3 py-2 font-medium">成员</th>
+              <th class="px-3 py-2 font-medium">题目</th>
+              <th class="px-3 py-2 font-medium">结果</th>
+              <th class="px-3 py-2 font-medium">语言</th>
+              <th class="px-3 py-2 text-right font-medium">耗时 / 内存</th>
+              <th class="px-3 py-2 font-medium">来源</th>
+              <th class="px-4 py-2 text-right font-medium"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="item in items"
+              :key="item.id"
+              class="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--accent)]/40"
+            >
+              <td class="whitespace-nowrap px-4 py-2 text-xs tabular-nums text-[var(--muted-foreground)]">
+                {{ new Date(item.submitted_at).toLocaleString() }}
+              </td>
+              <td class="px-3 py-2">
+                <div class="font-medium text-[var(--foreground)]">{{ item.display_name }}</div>
+                <div class="text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                  {{ item.student_id || item.sdut_username }}
+                </div>
+              </td>
+              <td class="max-w-xs px-3 py-2">
+                <div class="flex items-center gap-1.5">
+                  <NTag size="tiny">{{ item.source_label }}</NTag>
+                  <RouterLink
+                    :to="`/problems/${item.problem_id}`"
+                    class="truncate font-medium text-[var(--foreground)] hover:underline"
+                  >
+                    <span class="mr-1 font-mono text-xs text-[var(--muted-foreground)]">
+                      {{ shortProblemKey(item.remote_problem_key) }}
+                    </span>
+                    {{ item.problem_title }}
+                  </RouterLink>
+                </div>
+              </td>
+              <td class="px-3 py-2">
+                <NTag size="tiny" :type="verdictTagType(item.verdict)">
+                  {{ item.verdict }}
+                </NTag>
+              </td>
+              <td class="px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                {{ item.language || '—' }}
+              </td>
+              <td class="whitespace-nowrap px-3 py-2 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
+                <span v-if="item.time_ms !== null">{{ item.time_ms }} ms</span>
+                <span v-else>—</span>
+                <span class="mx-1">/</span>
+                <span v-if="item.memory_kb !== null">{{ item.memory_kb }} KB</span>
+                <span v-else>—</span>
+              </td>
+              <td class="px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                {{ item.source === 'site' ? '站内' : '同步' }}
+              </td>
+              <td class="whitespace-nowrap px-4 py-2 text-right">
+                <div class="flex items-center justify-end gap-2">
+                  <NButton
+                    v-if="item.can_view_code"
+                    size="tiny"
+                    quaternary
+                    @click="openCodeDrawer(item)"
+                  >
+                    代码
+                  </NButton>
+                  <a
+                    v-if="item.remote_url"
+                    :href="item.remote_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex cursor-pointer items-center text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                    title="查看原 OJ 提交"
+                  >
+                    <NIcon :size="13"><ExternalLink /></NIcon>
+                  </a>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div v-if="total > pageSize" class="mt-4 flex justify-end">
+        <NPagination
+          v-model:page="page"
+          v-model:page-size="pageSize"
+          :item-count="total"
+          size="small"
+          show-size-picker
+          :page-sizes="[20, 30, 50, 100]"
+        />
+      </div>
+    </div>
+
+    <!-- Code Detail Drawer -->
+    <NDrawer v-model:show="drawerOpen" :width="520" placement="right">
+      <NDrawerContent
+        v-if="drawerMeta"
+        :title="`${drawerMeta.display_name} · ${drawerMeta.problem_title}`"
+        closable
+      >
+        <div v-if="drawerLoading" class="py-10 text-center text-xs text-[var(--muted-foreground)]">
+          加载提交详情中...
+        </div>
+        <template v-else-if="drawerDetail">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3 text-xs">
+            <div class="flex items-center gap-2">
+              <NTag size="tiny" :type="verdictTagType(drawerDetail.verdict)">
+                {{ drawerDetail.verdict }}
+              </NTag>
+              <span class="text-[var(--muted-foreground)]">{{ drawerDetail.language || '—' }}</span>
+              <span v-if="drawerDetail.time_ms !== null" class="tabular-nums text-[var(--muted-foreground)]">
+                {{ drawerDetail.time_ms }} ms
+              </span>
+              <span v-if="drawerDetail.memory_kb !== null" class="tabular-nums text-[var(--muted-foreground)]">
+                {{ drawerDetail.memory_kb }} KB
+              </span>
+            </div>
+            <NButton
+              v-if="drawerDetail.code"
+              size="tiny"
+              quaternary
+              @click="copyCode(drawerDetail.code)"
+            >
+              <template #icon><NIcon :size="12"><Copy /></NIcon></template>
+              复制代码
+            </NButton>
+          </div>
+
+          <pre
+            v-if="drawerDetail.code"
+            class="max-h-[65vh] overflow-auto rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--muted)] p-3 font-mono text-xs leading-relaxed"
+          >{{ drawerDetail.code }}</pre>
+          <p v-else class="text-xs text-[var(--muted-foreground)]">该记录无站内源代码。</p>
+
+          <pre
+            v-if="drawerDetail.compile_info"
+            class="mt-3 max-h-40 overflow-auto rounded-[var(--radius-sm)] border border-[var(--destructive-border)] bg-[var(--destructive-subtle)] p-2.5 font-mono text-xs text-[var(--destructive)]"
+          >{{ drawerDetail.compile_info }}</pre>
+        </template>
+      </NDrawerContent>
+    </NDrawer>
+  </div>
+</template>

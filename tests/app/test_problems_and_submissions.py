@@ -268,3 +268,17 @@ async def test_submit_poll_sse_and_code_visibility_rbac(
     assert json.loads(
         sse_resp.text.split("data: ")[1].split("\n")[0]
     )["verdict"] == "AC"
+
+    # Test /submissions/feed: org feed sees Alice's submission, only_mine=true filters to Bob (0)
+    feed_all = await full_api_client.get(
+        "/api/v1/submissions/feed", params={"org_id": org.id, "only_mine": "false"}
+    )
+    assert feed_all.status_code == 200
+    assert feed_all.json()["total"] == 1
+    assert feed_all.json()["items"][0]["can_view_code"] is True  # Bob is now org_admin
+
+    feed_mine = await full_api_client.get(
+        "/api/v1/submissions/feed", params={"org_id": org.id, "only_mine": "true"}
+    )
+    assert feed_mine.status_code == 200
+    assert feed_mine.json()["total"] == 0

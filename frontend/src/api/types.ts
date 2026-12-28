@@ -205,6 +205,36 @@ export interface SubmissionItem {
   code: string | null
 }
 
+export interface SubmissionFeedItem {
+  id: number
+  user_id: number
+  sdut_username: string
+  display_name: string
+  student_id: string
+  problem_id: number
+  platform: string
+  source_label: string
+  remote_problem_key: string
+  problem_title: string
+  remote_run_id: string
+  source: 'site' | 'remote_sync' | string
+  verdict: string
+  raw_verdict: string
+  language: string | null
+  time_ms: number | null
+  memory_kb: number | null
+  remote_url: string | null
+  submitted_at: string
+  can_view_code: boolean
+}
+
+export interface SubmissionFeedResponse {
+  items: SubmissionFeedItem[]
+  total: number
+  page: number
+  page_size: number
+}
+
 export interface PlanSummary {
   id: number
   org_id: number

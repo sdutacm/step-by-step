@@ -22,7 +22,13 @@ from app.db.session import async_session_factory
 from app.services.progress import upsert_submission_and_progress
 from app.services.remote_factory import AdapterFactory, default_adapter_factory, ref_to_key
 from remote.exceptions import RemoteError, SessionExpiredError
-from remote.models import Platform
+from remote.models import (
+    CodeforcesProblemRef,
+    OpenJudgeProblemRef,
+    Platform,
+    SDUTProblemRef,
+    SubmissionResult,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +52,60 @@ class SyncStats:
     synced_users: int = 0
     synced_submissions: int = 0
     errors: list[str] = field(default_factory=list)
+
+
+def _build_problem_from_submission(item: SubmissionResult, remote_key: str) -> Problem:
+    ref = item.problem
+    now = utcnow()
+    raw_prob = (item.raw_payload or {}).get("problem")
+    raw_prob_dict = raw_prob if isinstance(raw_prob, dict) else {}
+
+    if isinstance(ref, SDUTProblemRef):
+        title = str(raw_prob_dict.get("title") or f"SDUT {ref.problem_id}").strip()
+        return Problem(
+            platform=Platform.SDUT.value,
+            remote_problem_key=remote_key,
+            source_label="SDUTOJ",
+            title=title[:256],
+            source_url=f"https://oj.sdutacm.cn/onlinejudge3/problems/{ref.problem_id}",
+            statement_status="pending",
+            created_at=now,
+            updated_at=now,
+        )
+
+    if isinstance(ref, OpenJudgeProblemRef):
+        return Problem(
+            platform=Platform.OPENJUDGE.value,
+            remote_problem_key=remote_key,
+            source_label="OpenJudge",
+            title=f"OpenJudge {ref.problem_id}",
+            source_url=f"http://bailian.openjudge.cn/{ref.group}/{ref.problem_id}/",
+            statement_status="pending",
+            created_at=now,
+            updated_at=now,
+        )
+
+    if isinstance(ref, CodeforcesProblemRef):
+        idx = ref.index.upper()
+        is_gym = ref.contest_id >= 100000
+        title = str(raw_prob_dict.get("name") or f"{ref.contest_id}{idx}").strip()
+        url = (
+            f"https://codeforces.com/gym/{ref.contest_id}/problem/{idx}"
+            if is_gym
+            else f"https://codeforces.com/problemset/problem/{ref.contest_id}/{idx}"
+        )
+        return Problem(
+            platform=Platform.CODEFORCES.value,
+            remote_problem_key=remote_key,
+            source_label="Gym" if is_gym else "CodeForces",
+            title=title[:256],
+            source_url=url,
+            statement_status="pending",
+            created_at=now,
+            updated_at=now,
+        )
+
+    raise ValueError(f"Unsupported problem ref: {ref!r}")
 
 
 async def sync_user_platform(
@@ -129,7 +189,10 @@ async def sync_user_platform(
             continue
         prob = prob_by_key.get(remote_key)
         if prob is None:
-            continue
+            prob = _build_problem_from_submission(item, remote_key)
+            db.add(prob)
+            await db.flush()
+            prob_by_key[remote_key] = prob
         await upsert_submission_and_progress(
             db,
             user_id=user_id,

@@ -204,6 +204,7 @@ async function handleCommitImport() {
           v-model:value="statusFilter"
           size="small"
           clearable
+          :consistent-menu-width="false"
           placeholder="全部状态"
           class="w-28"
           :options="[
