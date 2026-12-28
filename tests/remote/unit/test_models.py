@@ -14,9 +14,7 @@ from remote.models import (
     PasswordCredentials,
     Platform,
     ProblemRef,
-    PTAProblemRef,
     SDUTProblemRef,
-    UVAProblemRef,
     Verdict,
 )
 
@@ -46,16 +44,7 @@ def test_verdict_is_final() -> None:
         ({"platform": "sdut", "problem_id": 1000}, SDUTProblemRef),
         ({"platform": "hdu", "pid": 2089}, HDUProblemRef),
         ({"platform": "openjudge", "problem_id": "1000"}, OpenJudgeProblemRef),
-        ({"platform": "uva", "problem_id": 36, "problem_num": 100}, UVAProblemRef),
         ({"platform": "lightoj", "slug": "greetings-from-lightoj"}, LightOJProblemRef),
-        (
-            {
-                "platform": "pta",
-                "problem_set_id": "91827364500",
-                "problem_set_problem_id": "91827368613",
-            },
-            PTAProblemRef,
-        ),
         ({"platform": "codeforces", "contest_id": 101242, "index": "E"}, CodeforcesProblemRef),
     ],
 )

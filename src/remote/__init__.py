@@ -33,14 +33,12 @@ from remote.models import (
     PasswordCredentials,
     Platform,
     ProblemRef,
-    PTAProblemRef,
     SDUTProblemRef,
     SessionKey,
     SessionState,
     SubmissionReceipt,
     SubmissionRequest,
     SubmissionResult,
-    UVAProblemRef,
     Verdict,
 )
 from remote.platforms import (
@@ -48,9 +46,7 @@ from remote.platforms import (
     HDUAdapter,
     LightOJAdapter,
     OpenJudgeAdapter,
-    PTAAdapter,
     SDUTAdapter,
-    UVaAdapter,
 )
 from remote.registry import AdapterRegistry, default_registry
 from remote.store import (
@@ -87,8 +83,6 @@ __all__ = [
     "NetworkError",
     "OpenJudgeAdapter",
     "OpenJudgeProblemRef",
-    "PTAAdapter",
-    "PTAProblemRef",
     "ParseError",
     "PasswordCredentials",
     "Platform",
@@ -110,8 +104,6 @@ __all__ = [
     "SubmissionResult",
     "SubmitError",
     "TransportError",
-    "UVaAdapter",
-    "UVAProblemRef",
     "UnsupportedOperationError",
     "UpstreamServerError",
     "Verdict",

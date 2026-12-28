@@ -76,21 +76,23 @@ async def test_in_memory_session_store_crud() -> None:
 async def test_sqlite_session_store_persistence_and_upsert(tmp_path: Path) -> None:
     db_file = tmp_path / "sessions.db"
     store = LocalSQLiteSessionStore(db_file)
-    key = SessionKey(user_id="u1", platform=Platform.PTA)
+    key = SessionKey(user_id="u1", platform=Platform.LIGHTOJ)
 
     assert await store.load(key) is None
 
-    s1 = SessionState(key=key, auth_mode="cookie", cookies={"PTASession": "v1"})
+    s1 = SessionState(key=key, auth_mode="cookie", cookies={"lightoj-session": "v1"})
     await store.save(s1)
 
-    s2 = SessionState(key=key, auth_mode="cookie", cookies={"PTASession": "v2"}, handle="team01")
+    s2 = SessionState(
+        key=key, auth_mode="cookie", cookies={"lightoj-session": "v2"}, handle="team01"
+    )
     await store.save(s2)
 
     # Re-open with a fresh store instance to confirm disk persistence
     store2 = LocalSQLiteSessionStore(db_file)
     loaded = await store2.load(key)
     assert loaded is not None
-    assert loaded.cookies == {"PTASession": "v2"}
+    assert loaded.cookies == {"lightoj-session": "v2"}
     assert loaded.handle == "team01"
 
     await store2.delete(key)

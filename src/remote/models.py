@@ -20,9 +20,7 @@ class Platform(StrEnum):
     SDUT = "sdut"
     HDU = "hdu"
     OPENJUDGE = "openjudge"
-    UVA = "uva"
     LIGHTOJ = "lightoj"
-    PTA = "pta"
     CODEFORCES = "codeforces"
 
 
@@ -74,22 +72,9 @@ class OpenJudgeProblemRef(BaseModel):
     problem_id: str
 
 
-class UVAProblemRef(BaseModel):
-    platform: Literal[Platform.UVA] = Platform.UVA
-    problem_id: int
-    problem_num: int | None = None
-
-
 class LightOJProblemRef(BaseModel):
     platform: Literal[Platform.LIGHTOJ] = Platform.LIGHTOJ
     slug: str
-
-
-class PTAProblemRef(BaseModel):
-    platform: Literal[Platform.PTA] = Platform.PTA
-    problem_set_id: str
-    problem_set_problem_id: str
-    problem_type: int = 7
 
 
 class CodeforcesProblemRef(BaseModel):
@@ -102,9 +87,7 @@ ProblemRef = Annotated[
     SDUTProblemRef
     | HDUProblemRef
     | OpenJudgeProblemRef
-    | UVAProblemRef
     | LightOJProblemRef
-    | PTAProblemRef
     | CodeforcesProblemRef,
     Field(discriminator="platform"),
 ]

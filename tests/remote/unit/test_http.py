@@ -18,15 +18,15 @@ from remote.models import Platform
 
 
 def test_parse_curl_extracts_cookies_and_headers() -> None:
-    cmd = """curl 'https://pintia.cn/api/users/me' \\
+    cmd = """curl 'https://lightoj.com/api/v1/user' \\
       -H 'accept: application/json' \\
-      -H 'host: pintia.cn' \\
+      -H 'host: lightoj.com' \\
       -H 'x-csrf-token: tok123' \\
       -H 'cookie: a=1; b=2' \\
-      -b 'PTASession=xyz=9; theme=dark'"""
+      -b 'lightoj-session=xyz=9; theme=dark'"""
 
     cookies, headers = parse_curl(cmd)
-    assert cookies == {"a": "1", "b": "2", "PTASession": "xyz=9", "theme": "dark"}
+    assert cookies == {"a": "1", "b": "2", "lightoj-session": "xyz=9", "theme": "dark"}
     assert headers["accept"] == "application/json"
     assert headers["x-csrf-token"] == "tok123"
     assert "host" not in {k.lower() for k in headers}
