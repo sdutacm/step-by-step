@@ -1,0 +1,723 @@
+[
+  {
+    "topic": "C++的标准模版库的应用",
+    "title": "Little Girl and Maximum Sum",
+    "specialty": "基本算法",
+    "problem_id": "276C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "C++的标准模版库的应用",
+    "title": "Two Teams",
+    "specialty": "基本算法",
+    "problem_id": "1154E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "较为复杂的模拟题的训练",
+    "title": "Ancient Prophesy",
+    "specialty": "基本算法",
+    "problem_id": "260B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "较为复杂的模拟题的训练",
+    "title": "Instant Complexity",
+    "specialty": "基本算法",
+    "problem_id": "1472",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较为复杂的模拟题的训练",
+    "title": "Bulls and Cows",
+    "specialty": "基本算法",
+    "problem_id": "63C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "较为复杂的模拟题的训练",
+    "title": "The Same Game",
+    "specialty": "基本算法",
+    "problem_id": "1027",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较为复杂的模拟题的训练",
+    "title": "Bear and Up-Down",
+    "specialty": "基本算法",
+    "problem_id": "653C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "差分约束系统的建立和求解",
+    "title": "Intervals",
+    "specialty": "图算法",
+    "problem_id": "1201",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "差分约束系统的建立和求解",
+    "title": "Shortest Path",
+    "specialty": "图算法",
+    "problem_id": "59E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "差分约束系统的建立和求解",
+    "title": "Candies",
+    "specialty": "图算法",
+    "problem_id": "3424",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "差分约束系统的建立和求解",
+    "title": "Cashier Employment",
+    "specialty": "图算法",
+    "problem_id": "1275",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "差分约束系统的建立和求解",
+    "title": "King",
+    "specialty": "图算法",
+    "problem_id": "1364",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小费用最大流",
+    "title": "Minimum Cost",
+    "specialty": "图算法",
+    "problem_id": "2516",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小费用最大流",
+    "title": "Going Home",
+    "specialty": "图算法",
+    "problem_id": "2195",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小费用最大流",
+    "title": "Kaka's Matrix Travels",
+    "specialty": "图算法",
+    "problem_id": "3477",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "双连通分量",
+    "title": "Bertown roads",
+    "specialty": "图算法",
+    "problem_id": "118E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "双连通分量",
+    "title": "Network",
+    "specialty": "图算法",
+    "problem_id": "3772",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "强连通分支及其缩点",
+    "title": "Popular Cows",
+    "specialty": "图算法",
+    "problem_id": "2186",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "强连通分支及其缩点",
+    "title": "Data Center Maintenance",
+    "specialty": "图算法",
+    "problem_id": "949C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "强连通分支及其缩点",
+    "title": "Cactus",
+    "specialty": "图算法",
+    "problem_id": "231E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "图的割边和割点",
+    "title": "Road Construction",
+    "specialty": "图算法",
+    "problem_id": "3091",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小割模型",
+    "title": "Paratroopers",
+    "specialty": "图算法",
+    "problem_id": "3783",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小割模型",
+    "title": "Hard Life",
+    "specialty": "图算法",
+    "problem_id": "3784",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "KM算法(最大权/最小权）",
+    "title": "Going Home",
+    "specialty": "图算法",
+    "problem_id": "2195",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "KM算法(最大权/最小权）",
+    "title": "Supervisor, Supervisee",
+    "specialty": "图算法",
+    "problem_id": "2400",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "KM算法(最大权/最小权）",
+    "title": "Binary Tree on Plane",
+    "specialty": "图算法",
+    "problem_id": "277E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "线段树",
+    "title": "Mayor's posters",
+    "specialty": "数据结构",
+    "problem_id": "2528",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "线段树",
+    "title": "Vasya and a Tree",
+    "specialty": "数据结构",
+    "problem_id": "1076E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "线段树",
+    "title": "Tokitsukaze and Strange Rectangle",
+    "specialty": "数据结构",
+    "problem_id": "1190D",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "线段树",
+    "title": "Little Girl and Problem on Trees",
+    "specialty": "数据结构",
+    "problem_id": "276E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "线段树",
+    "title": "Treeland Tour",
+    "specialty": "数据结构",
+    "problem_id": "490F",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "静态二叉检索树,平衡树treap,splay",
+    "title": "Stars in Your Window",
+    "specialty": "数据结构",
+    "problem_id": "2482",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "静态二叉检索树,平衡树treap,splay",
+    "title": "Stars",
+    "specialty": "数据结构",
+    "problem_id": "2352",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "静态二叉检索树,平衡树treap,splay",
+    "title": "Xor Tree",
+    "specialty": "数据结构",
+    "problem_id": "1446C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "静态二叉检索树,平衡树treap,splay",
+    "title": "A Simple Problem with Integers",
+    "specialty": "数据结构",
+    "problem_id": "3439",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "树状树组",
+    "title": "Mobile phones",
+    "specialty": "数据结构",
+    "problem_id": "1195",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "树状树组",
+    "title": "Enemy is weak",
+    "specialty": "数据结构",
+    "problem_id": "61E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "RMQ",
+    "title": "Balanced Lineup",
+    "specialty": "数据结构",
+    "problem_id": "3438",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "RMQ",
+    "title": "Exposition",
+    "specialty": "数据结构",
+    "problem_id": "6E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "并查集的高级应用",
+    "title": "Find them, Catch them",
+    "specialty": "数据结构",
+    "problem_id": "1703",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "并查集的高级应用",
+    "title": "A Bug's Life",
+    "specialty": "数据结构",
+    "problem_id": "2492",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "KMP算法",
+    "title": "Period",
+    "specialty": "数据结构",
+    "problem_id": "1961",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "KMP算法",
+    "title": "Power Strings",
+    "specialty": "数据结构",
+    "problem_id": "2406",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最优化剪枝和可行性",
+    "title": "Best Sequence",
+    "specialty": "搜索",
+    "problem_id": "1699",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "搜索的技巧和优化",
+    "title": "Paid Roads",
+    "specialty": "搜索",
+    "problem_id": "3148",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "搜索的技巧和优化",
+    "title": "ROADS",
+    "specialty": "搜索",
+    "problem_id": "1724",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "记忆化搜索",
+    "title": "Cow Program",
+    "specialty": "搜索",
+    "problem_id": "283B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "记忆化搜索",
+    "title": "Painting A Board",
+    "specialty": "搜索",
+    "problem_id": "1691",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较为复杂的动态规划",
+    "title": "棋盘分割",
+    "specialty": "动态规划",
+    "problem_id": "1191",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较为复杂的动态规划",
+    "title": "The Troublesome Frog",
+    "specialty": "动态规划",
+    "problem_id": "1054",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较为复杂的动态规划",
+    "title": "Logo Turtle",
+    "specialty": "动态规划",
+    "problem_id": "132C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "较为复杂的动态规划",
+    "title": "Get Many Persimmon Trees",
+    "specialty": "动态规划",
+    "problem_id": "2029",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较为复杂的动态规划",
+    "title": "Camels",
+    "specialty": "动态规划",
+    "problem_id": "14E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "较为复杂的动态规划",
+    "title": "Spiderman",
+    "specialty": "动态规划",
+    "problem_id": "1925",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较为复杂的动态规划",
+    "title": "Whac-a-Mole",
+    "specialty": "动态规划",
+    "problem_id": "3120",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "记录状态的动态规划",
+    "title": "Nastya and Scoreboard",
+    "specialty": "动态规划",
+    "problem_id": "1340B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "记录状态的动态规划",
+    "title": "Mondriaan's Dream",
+    "specialty": "动态规划",
+    "problem_id": "2411",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "记录状态的动态规划",
+    "title": "炮兵阵地",
+    "specialty": "动态规划",
+    "problem_id": "1185",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "树型动态规划",
+    "title": "The Lost House",
+    "specialty": "动态规划",
+    "problem_id": "2057",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "树型动态规划",
+    "title": "Rebuilding Roads",
+    "specialty": "动态规划",
+    "problem_id": "1947",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "树型动态规划",
+    "title": "Apple Tree",
+    "specialty": "动态规划",
+    "problem_id": "2486",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "树型动态规划",
+    "title": "Contestants Division",
+    "specialty": "动态规划",
+    "problem_id": "3509",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "组合数学,polya定理,置换群",
+    "title": "Necklace of Beads",
+    "specialty": "数学",
+    "problem_id": "1286",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "组合数学,polya定理,置换群",
+    "title": "Let it Bead",
+    "specialty": "数学",
+    "problem_id": "2409",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "组合数学,polya定理,置换群",
+    "title": "Permutation Shift",
+    "specialty": "数学",
+    "problem_id": "1553E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "组合数学,polya定理,置换群",
+    "title": "Cipher",
+    "specialty": "数学",
+    "problem_id": "1026",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "高斯消元法",
+    "title": "Widget Factory",
+    "specialty": "数学",
+    "problem_id": "3800",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "高斯消元法",
+    "title": "Single-Player Games",
+    "specialty": "数学",
+    "problem_id": "1487",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "高斯消元法",
+    "title": "SETI",
+    "specialty": "数学",
+    "problem_id": "2065",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "高斯消元法",
+    "title": "The Clocks",
+    "specialty": "数学",
+    "problem_id": "1166",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "高斯消元法",
+    "title": "EXTENDED LIGHTS OUT",
+    "specialty": "数学",
+    "problem_id": "1222",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "概率问题",
+    "title": "Football",
+    "specialty": "数学",
+    "problem_id": "3795",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "概率问题",
+    "title": "Coin Toss",
+    "specialty": "数学",
+    "problem_id": "3520",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "GCD、扩展的欧几里德",
+    "title": "青蛙的约会",
+    "specialty": "数学",
+    "problem_id": "1061",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "GCD、扩展的欧几里德",
+    "title": "Line",
+    "specialty": "数学",
+    "problem_id": "7C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "GCD、扩展的欧几里德",
+    "title": "Astronomy",
+    "specialty": "数学",
+    "problem_id": "2947",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "GCD、扩展的欧几里德",
+    "title": "C Looooops",
+    "specialty": "数学",
+    "problem_id": "2115",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "计算方法(矩阵、三分等)",
+    "title": "Turtle vs. Rabbit Race: Optimal Trainings",
+    "specialty": "数学",
+    "problem_id": "1933E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "计算方法(矩阵、三分等)",
+    "title": "Cellular Automaton",
+    "specialty": "数学",
+    "problem_id": "100287C",
+    "source": "Gym"
+  },
+  {
+    "topic": "计算方法(矩阵、三分等)",
+    "title": "Kaka's Matrix Travels",
+    "specialty": "数学",
+    "problem_id": "3477",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "计算方法(矩阵、三分等)",
+    "title": "Fibonacci",
+    "specialty": "数学",
+    "problem_id": "102644C",
+    "source": "Gym"
+  },
+  {
+    "topic": "计算方法(矩阵、三分等)",
+    "title": "Degenerate Matrix",
+    "specialty": "数学",
+    "problem_id": "549H",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "随机化算法",
+    "title": "Amazing Trick",
+    "specialty": "数学",
+    "problem_id": "1773A",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "随机化算法",
+    "title": "Jersey Politics",
+    "specialty": "数学",
+    "problem_id": "2454",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "杂题",
+    "title": "Bee Breeding",
+    "specialty": "数学",
+    "problem_id": "1870",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "杂题",
+    "title": "Just Arrange the Icons",
+    "specialty": "数学",
+    "problem_id": "1267J",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "杂题",
+    "title": "Numbers Exchange",
+    "specialty": "数学",
+    "problem_id": "746E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "杂题",
+    "title": "Trees Made to Order",
+    "specialty": "数学",
+    "problem_id": "1095",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "坐标离散化",
+    "title": "Atlantis",
+    "specialty": "计算几何学",
+    "problem_id": "1151",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "扫描线算法",
+    "title": "November Rain",
+    "specialty": "计算几何学",
+    "problem_id": "1765",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "扫描线算法",
+    "title": "Picture",
+    "specialty": "计算几何学",
+    "problem_id": "1177",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "扫描线算法",
+    "title": "Atlantis",
+    "specialty": "计算几何学",
+    "problem_id": "1151",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "扫描线算法",
+    "title": "Boring Segments",
+    "specialty": "计算几何学",
+    "problem_id": "1555E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "扫描线算法",
+    "title": "Amphiphilic Carbon Molecules",
+    "specialty": "计算几何学",
+    "problem_id": "2280",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "扫描线算法",
+    "title": "Subway planning",
+    "specialty": "计算几何学",
+    "problem_id": "3055",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "多边形的核",
+    "title": "How I Mathematician Wonder What You Are!",
+    "specialty": "计算几何学",
+    "problem_id": "3463",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "多边形的核",
+    "title": "Rotating Scoreboard",
+    "specialty": "计算几何学",
+    "problem_id": "3799",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "几何工具的综合应用",
+    "title": "Disks",
+    "specialty": "计算几何学",
+    "problem_id": "1819",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "几何工具的综合应用",
+    "title": "Treasure Hunt",
+    "specialty": "计算几何学",
+    "problem_id": "1066",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "几何工具的综合应用",
+    "title": "Area of Polygons",
+    "specialty": "计算几何学",
+    "problem_id": "2043",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "几何工具的综合应用",
+    "title": "Ancient Berland Circus",
+    "specialty": "计算几何学",
+    "problem_id": "1C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "几何工具的综合应用",
+    "title": "Gunman",
+    "specialty": "计算几何学",
+    "problem_id": "2165",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "几何工具的综合应用",
+    "title": "Bowls",
+    "specialty": "计算几何学",
+    "problem_id": "36C",
+    "source": "CodeForces"
+  }
+]

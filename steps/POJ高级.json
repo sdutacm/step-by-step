@@ -1,0 +1,520 @@
+[
+  {
+    "topic": "代码快速写成",
+    "title": "Text Formalization",
+    "specialty": "基本算法",
+    "problem_id": "2525",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "代码快速写成",
+    "title": "Dynamic Declaration Language (DDL)",
+    "specialty": "基本算法",
+    "problem_id": "1684",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "代码快速写成",
+    "title": "Peter's Calculator",
+    "specialty": "基本算法",
+    "problem_id": "1421",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "代码快速写成",
+    "title": "Follow My Logic",
+    "specialty": "基本算法",
+    "problem_id": "1048",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "代码快速写成",
+    "title": "Searching the Web",
+    "specialty": "基本算法",
+    "problem_id": "2050",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "代码快速写成",
+    "title": "How Many Squares?",
+    "specialty": "基本算法",
+    "problem_id": "11C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "保证正确性和高效性",
+    "title": "Terrarium",
+    "specialty": "基本算法",
+    "problem_id": "3185",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "度限制最小生成树和第K最短路,分数规划",
+    "title": "Picnic Planning",
+    "specialty": "图算法",
+    "problem_id": "1639",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "度限制最小生成树和第K最短路,分数规划",
+    "title": "Sightseeing Cows",
+    "specialty": "图算法",
+    "problem_id": "3760",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "度限制最小生成树和第K最短路,分数规划",
+    "title": "Turtle vs. Rabbit Race: Optimal Trainings",
+    "specialty": "图算法",
+    "problem_id": "1933E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "度限制最小生成树和第K最短路,分数规划",
+    "title": "Evacuation",
+    "specialty": "图算法",
+    "problem_id": "78E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "度限制最小生成树和第K最短路,分数规划",
+    "title": "Colored Sticks",
+    "specialty": "图算法",
+    "problem_id": "2513",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "度限制最小生成树和第K最短路,分数规划",
+    "title": "Remmarguts' Date",
+    "specialty": "图算法",
+    "problem_id": "2449",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最优比率生成树",
+    "title": "Desert King",
+    "specialty": "图算法",
+    "problem_id": "3762",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小树形图",
+    "title": "Command Network",
+    "specialty": "图算法",
+    "problem_id": "3436",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "次小生成树",
+    "title": "The Unique MST",
+    "specialty": "图算法",
+    "problem_id": "1679",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "2-SAT问题",
+    "title": "The Road to Berland is Paved With Good Intentions",
+    "specialty": "图算法",
+    "problem_id": "228E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "2-SAT问题",
+    "title": "The Door Problem",
+    "specialty": "图算法",
+    "problem_id": "776D",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "2-SAT问题",
+    "title": "Priest John's Busiest Day",
+    "specialty": "图算法",
+    "problem_id": "3788",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "2-SAT问题",
+    "title": "Wedding",
+    "specialty": "图算法",
+    "problem_id": "3787",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "2-SAT问题",
+    "title": "±1",
+    "specialty": "图算法",
+    "problem_id": "1971H",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "2-SAT问题",
+    "title": "Building roads",
+    "specialty": "图算法",
+    "problem_id": "3786",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "无向图、有向图",
+    "title": "Sightseeing trip",
+    "specialty": "图算法",
+    "problem_id": "1734",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "trie图的建立和应用,DFA",
+    "title": "String Coloring (hard version)",
+    "specialty": "数据结构",
+    "problem_id": "1296E2",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "trie图的建立和应用,DFA",
+    "title": "DNA repair",
+    "specialty": "数据结构",
+    "problem_id": "3769",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "LCA和RMQ问题",
+    "title": "Nearest Common Ancestors",
+    "specialty": "数据结构",
+    "problem_id": "1330",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "双端队列和它的应用",
+    "title": "Embassy Queue",
+    "specialty": "数据结构",
+    "problem_id": "85B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "左偏树",
+    "title": "Making the Grade",
+    "specialty": "数据结构",
+    "problem_id": "3384",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "左偏树",
+    "title": "Greedy Subsequences",
+    "specialty": "数据结构",
+    "problem_id": "1132G",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "后缀树,后缀数组",
+    "title": "Death Stars (medium)",
+    "specialty": "数据结构",
+    "problem_id": "958A2",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "后缀树,后缀数组",
+    "title": "Life Forms",
+    "specialty": "数据结构",
+    "problem_id": "3792",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "后缀树,后缀数组",
+    "title": "Missing Separators",
+    "specialty": "数据结构",
+    "problem_id": "2045H",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "后缀树,后缀数组",
+    "title": "Match & Catch",
+    "specialty": "数据结构",
+    "problem_id": "427D",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "较麻烦的搜索题目训练",
+    "title": "The Bermuda Triangle",
+    "specialty": "搜索",
+    "problem_id": "1069",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较麻烦的搜索题目训练",
+    "title": "Fish Graph",
+    "specialty": "搜索",
+    "problem_id": "1817B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "较麻烦的搜索题目训练",
+    "title": "Pushing Boxes",
+    "specialty": "搜索",
+    "problem_id": "1475",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较麻烦的搜索题目训练",
+    "title": "The Treasure",
+    "specialty": "搜索",
+    "problem_id": "1924",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较麻烦的搜索题目训练",
+    "title": "Finding Nemo",
+    "specialty": "搜索",
+    "problem_id": "2049",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较麻烦的搜索题目训练",
+    "title": "Wrong Floyd",
+    "specialty": "搜索",
+    "problem_id": "350E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "广搜的状态优化",
+    "title": "Hang or not to hang",
+    "specialty": "搜索",
+    "problem_id": "1768",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "广搜的状态优化",
+    "title": "聪明的打字员",
+    "specialty": "搜索",
+    "problem_id": "1184",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "广搜的状态优化",
+    "title": "A Dicey Problem",
+    "specialty": "搜索",
+    "problem_id": "1872",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "广搜的状态优化",
+    "title": "Holedox Moving",
+    "specialty": "搜索",
+    "problem_id": "1324",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "广搜的状态优化",
+    "title": "Gap",
+    "specialty": "搜索",
+    "problem_id": "2046",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "广搜的状态优化",
+    "title": "It's not a Bug, It's a Feature!",
+    "specialty": "搜索",
+    "problem_id": "1482",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "深搜的优化",
+    "title": "Cubic Eight-Puzzle",
+    "specialty": "搜索",
+    "problem_id": "4054",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "深搜的优化",
+    "title": "Light Up",
+    "specialty": "搜索",
+    "problem_id": "3451",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "深搜的优化",
+    "title": "The Rotation Game",
+    "specialty": "搜索",
+    "problem_id": "2286",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "需要用数据结构优化的动态规划",
+    "title": "Pictures with Kittens (hard version)",
+    "specialty": "动态规划",
+    "problem_id": "1077F2",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "需要用数据结构优化的动态规划",
+    "title": "Tourist",
+    "specialty": "动态规划",
+    "problem_id": "76F",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "需要用数据结构优化的动态规划",
+    "title": "Linear Kingdom Races",
+    "specialty": "动态规划",
+    "problem_id": "115E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "四边形不等式理论、斜率优化",
+    "title": "Post Office",
+    "specialty": "动态规划",
+    "problem_id": "1160",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "四边形不等式理论、斜率优化",
+    "title": "Batch Scheduling",
+    "specialty": "动态规划",
+    "problem_id": "1180",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "四边形不等式理论、斜率优化",
+    "title": "K-Anonymous Sequence",
+    "specialty": "动态规划",
+    "problem_id": "3868",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较难的状态DP、插头DP",
+    "title": "Manhattan Wiring",
+    "specialty": "动态规划",
+    "problem_id": "3796",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较难的状态DP、插头DP",
+    "title": "Tony's Tour",
+    "specialty": "动态规划",
+    "problem_id": "1739",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较难的状态DP、插头DP",
+    "title": "Mondriaan's Dream",
+    "specialty": "动态规划",
+    "problem_id": "2411",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "较难的状态DP、插头DP",
+    "title": "Shortcut",
+    "specialty": "动态规划",
+    "problem_id": "1763",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "组合数学",
+    "title": "Kyoya and Colored Balls",
+    "specialty": "数学",
+    "problem_id": "553A",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "组合数学",
+    "title": "Color",
+    "specialty": "数学",
+    "problem_id": "2154",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "博奕论",
+    "title": "Stake Your Claim",
+    "specialty": "数学",
+    "problem_id": "100648H",
+    "source": "Gym"
+  },
+  {
+    "topic": "博奕论",
+    "title": "Triangle War",
+    "specialty": "数学",
+    "problem_id": "1085",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "半平面求交",
+    "title": "Feng Shui",
+    "specialty": "计算几何学",
+    "problem_id": "101650F",
+    "source": "Gym"
+  },
+  {
+    "topic": "半平面求交",
+    "title": "Hotter Colder",
+    "specialty": "计算几何学",
+    "problem_id": "2540",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "可视图的建立",
+    "title": "Knights",
+    "specialty": "计算几何学",
+    "problem_id": "33D",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "对踵点",
+    "title": "Triangle",
+    "specialty": "计算几何学",
+    "problem_id": "2079",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "综合题",
+    "title": "Island of Logic",
+    "specialty": "其他",
+    "problem_id": "1478",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "综合题",
+    "title": "Random Walk",
+    "specialty": "其他",
+    "problem_id": "1462",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "综合题",
+    "title": "Nastya and a Game",
+    "specialty": "其他",
+    "problem_id": "992D",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "综合题",
+    "title": "Monster Trap",
+    "specialty": "其他",
+    "problem_id": "2048",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "综合题",
+    "title": "Dima and Magic Guitar",
+    "specialty": "其他",
+    "problem_id": "366E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "综合题",
+    "title": "Roofing It",
+    "specialty": "其他",
+    "problem_id": "100648F",
+    "source": "Gym"
+  },
+  {
+    "topic": "综合题",
+    "title": "Color the Map",
+    "specialty": "其他",
+    "problem_id": "2148",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "综合题",
+    "title": "Reflections",
+    "specialty": "其他",
+    "problem_id": "1263",
+    "source": "OpenJudge"
+  }
+]

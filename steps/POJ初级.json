@@ -1,0 +1,646 @@
+[
+  {
+    "topic": "枚举",
+    "title": "Flip Game",
+    "specialty": "基本算法",
+    "problem_id": "1753",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "枚举",
+    "title": "Exceptional Segments",
+    "specialty": "基本算法",
+    "problem_id": "2225D",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "贪心",
+    "title": "Radar Installation",
+    "specialty": "基本算法",
+    "problem_id": "1328",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "贪心",
+    "title": "Power of Cryptography",
+    "specialty": "基本算法",
+    "problem_id": "2109",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "贪心",
+    "title": "Y2K Accounting Bug",
+    "specialty": "基本算法",
+    "problem_id": "2586",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "分治法",
+    "title": "Ubiquitous Religions",
+    "specialty": "基本算法",
+    "problem_id": "2524",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "递推",
+    "title": "Tiling",
+    "specialty": "基本算法",
+    "problem_id": "2506",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "构造法",
+    "title": "Binary String Reconstruction",
+    "specialty": "基本算法",
+    "problem_id": "1352F",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "模拟法",
+    "title": "Parencodings",
+    "specialty": "基本算法",
+    "problem_id": "1068",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "模拟法",
+    "title": "Crashing Robots",
+    "specialty": "基本算法",
+    "problem_id": "2632",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "模拟法",
+    "title": "Robot Motion",
+    "specialty": "基本算法",
+    "problem_id": "1573",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "模拟法",
+    "title": "Permutation Game",
+    "specialty": "基本算法",
+    "problem_id": "818B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "模拟法",
+    "title": "Game of chess unfinished",
+    "specialty": "基本算法",
+    "problem_id": "42B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "图的深度优先遍历和广度优先遍历",
+    "title": "Catch That Cow",
+    "specialty": "图算法",
+    "problem_id": "4001",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "图的深度优先遍历和广度优先遍历",
+    "title": "Finding Nemo",
+    "specialty": "图算法",
+    "problem_id": "2049",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "图的深度优先遍历和广度优先遍历",
+    "title": "Strongly Connected City",
+    "specialty": "图算法",
+    "problem_id": "475B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "最短路径算法",
+    "title": "Currency Exchange",
+    "specialty": "图算法",
+    "problem_id": "1860",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最短路径算法",
+    "title": "Wormholes",
+    "specialty": "图算法",
+    "problem_id": "100726J",
+    "source": "Gym"
+  },
+  {
+    "topic": "最短路径算法",
+    "title": "昂贵的聘礼",
+    "specialty": "图算法",
+    "problem_id": "1062",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最短路径算法",
+    "title": "Frogger",
+    "specialty": "图算法",
+    "problem_id": "2253",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最短路径算法",
+    "title": "Stockbroker Grapevine",
+    "specialty": "图算法",
+    "problem_id": "1125",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最短路径算法",
+    "title": "Arbitrage",
+    "specialty": "图算法",
+    "problem_id": "2240",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小生成树算法",
+    "title": "Truck History",
+    "specialty": "图算法",
+    "problem_id": "1789",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小生成树算法",
+    "title": "Highways",
+    "specialty": "图算法",
+    "problem_id": "2485",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小生成树算法",
+    "title": "Agri-Net",
+    "specialty": "图算法",
+    "problem_id": "1258",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最小生成树算法",
+    "title": "Borg Maze",
+    "specialty": "图算法",
+    "problem_id": "3435",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "拓扑排序",
+    "title": "Sorting It All Out",
+    "specialty": "图算法",
+    "problem_id": "1094",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "拓扑排序",
+    "title": "Anfisa the Monkey",
+    "specialty": "图算法",
+    "problem_id": "44E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "拓扑排序",
+    "title": "Substring",
+    "specialty": "图算法",
+    "problem_id": "919D",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "二分图的最大匹配",
+    "title": "Secret Santa",
+    "specialty": "图算法",
+    "problem_id": "1530D",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "二分图的最大匹配",
+    "title": "Valuable Paper",
+    "specialty": "图算法",
+    "problem_id": "1423B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "最大流的增广路算法",
+    "title": "Power Network",
+    "specialty": "图算法",
+    "problem_id": "1459",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "最大流的增广路算法",
+    "title": "ACM Computer Factory",
+    "specialty": "图算法",
+    "problem_id": "3187",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "串",
+    "title": "Spell checker",
+    "specialty": "数据结构",
+    "problem_id": "1035",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "串",
+    "title": "Vitaly and Strings",
+    "specialty": "数据结构",
+    "problem_id": "518A",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "串",
+    "title": "All in All",
+    "specialty": "数据结构",
+    "problem_id": "1936",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "排序",
+    "title": "Who's in the Middle",
+    "specialty": "数据结构",
+    "problem_id": "2388",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "排序",
+    "title": "Ultra-QuickSort",
+    "specialty": "数据结构",
+    "problem_id": "2299",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "简单并查集的应用",
+    "title": "The Suspects",
+    "specialty": "数据结构",
+    "problem_id": "1611",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "哈希表和二分查找等高效查找法",
+    "title": "Binary Search",
+    "specialty": "数据结构",
+    "problem_id": "1436C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "哈希表和二分查找等高效查找法",
+    "title": "Binary String Copying",
+    "specialty": "数据结构",
+    "problem_id": "1849C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "哈希表和二分查找等高效查找法",
+    "title": "Check the difficulty of problems",
+    "specialty": "数据结构",
+    "problem_id": "2151",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "哈希表和二分查找等高效查找法",
+    "title": "Eqs",
+    "specialty": "数据结构",
+    "problem_id": "1840",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "哈希表和二分查找等高效查找法",
+    "title": "Squares",
+    "specialty": "数据结构",
+    "problem_id": "2002",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "哈希表和二分查找等高效查找法",
+    "title": "Babelfish",
+    "specialty": "数据结构",
+    "problem_id": "2503",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "哈夫曼树",
+    "title": "Wooden Toy Festival",
+    "specialty": "数据结构",
+    "problem_id": "1840D",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "堆,优先队列",
+    "title": "Sequence",
+    "specialty": "数据结构",
+    "problem_id": "2442",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "堆,优先队列",
+    "title": "Black Box",
+    "specialty": "数据结构",
+    "problem_id": "1442",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "trie树",
+    "title": "Colored Sticks",
+    "specialty": "数据结构",
+    "problem_id": "2513",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "trie树",
+    "title": "Hardwood Species",
+    "specialty": "数据结构",
+    "problem_id": "2418",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "深度优先搜索",
+    "title": "A Knight's Journey",
+    "specialty": "简单搜索",
+    "problem_id": "2488",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "深度优先搜索",
+    "title": "Strongly Connected City",
+    "specialty": "简单搜索",
+    "problem_id": "475B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "深度优先搜索",
+    "title": "Coach",
+    "specialty": "简单搜索",
+    "problem_id": "300B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "深度优先搜索",
+    "title": "棋盘问题",
+    "specialty": "简单搜索",
+    "problem_id": "1321",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "深度优先搜索",
+    "title": "Dungeon Master",
+    "specialty": "简单搜索",
+    "problem_id": "2251",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "广度优先搜索",
+    "title": "Catch That Cow",
+    "specialty": "简单搜索",
+    "problem_id": "4001",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "广度优先搜索",
+    "title": "Find The Multiple",
+    "specialty": "简单搜索",
+    "problem_id": "1426",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "广度优先搜索",
+    "title": "Prime Path",
+    "specialty": "简单搜索",
+    "problem_id": "100722G",
+    "source": "Gym"
+  },
+  {
+    "topic": "广度优先搜索",
+    "title": "Fire Again",
+    "specialty": "简单搜索",
+    "problem_id": "35C",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "广度优先搜索",
+    "title": "Pots",
+    "specialty": "简单搜索",
+    "problem_id": "3151",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "简单搜索技巧和剪枝",
+    "title": "Network Saboteur",
+    "specialty": "简单搜索",
+    "problem_id": "2531",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "简单搜索技巧和剪枝",
+    "title": "Shredding Company",
+    "specialty": "简单搜索",
+    "problem_id": "1416",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "简单搜索技巧和剪枝",
+    "title": "Sudoku",
+    "specialty": "简单搜索",
+    "problem_id": "2982",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "简单搜索技巧和剪枝",
+    "title": "Channel Allocation",
+    "specialty": "简单搜索",
+    "problem_id": "1129",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "背包问题",
+    "title": "Balance",
+    "specialty": "动态规划",
+    "problem_id": "1837",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "背包问题",
+    "title": "Cash Machine",
+    "specialty": "动态规划",
+    "problem_id": "1276",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "型如下表的简单DP",
+    "title": "Anfisa the Monkey",
+    "specialty": "动态规划",
+    "problem_id": "44E",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "型如下表的简单DP",
+    "title": "Alignment",
+    "specialty": "动态规划",
+    "problem_id": "1836",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "型如下表的简单DP",
+    "title": "Pearls",
+    "specialty": "动态规划",
+    "problem_id": "1260",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "型如下表的简单DP",
+    "title": "Longest Ordered Subsequence",
+    "specialty": "动态规划",
+    "problem_id": "2533",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "型如下表的简单DP",
+    "title": "Long Path",
+    "specialty": "动态规划",
+    "problem_id": "407B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "型如下表的简单DP",
+    "title": "Human Gene Functions",
+    "specialty": "动态规划",
+    "problem_id": "1080",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "型如下表的简单DP",
+    "title": "Palindrome",
+    "specialty": "动态规划",
+    "problem_id": "1159",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "组合数学",
+    "title": "Daniel and Spring Cleaning",
+    "specialty": "数学",
+    "problem_id": "1245F",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "组合数学",
+    "title": "Code",
+    "specialty": "数学",
+    "problem_id": "1850",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "组合数学",
+    "title": "Number Sequence",
+    "specialty": "数学",
+    "problem_id": "1019",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "组合数学",
+    "title": "Paths on a Grid",
+    "specialty": "数学",
+    "problem_id": "1942",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "数论",
+    "title": "The Embarrassed Cryptographer",
+    "specialty": "数学",
+    "problem_id": "2635",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "数论",
+    "title": "Vasya and Petya's Game",
+    "specialty": "数学",
+    "problem_id": "576A",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "数论",
+    "title": "Sumdiv",
+    "specialty": "数学",
+    "problem_id": "1845",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "数论",
+    "title": "C Looooops",
+    "specialty": "数学",
+    "problem_id": "2115",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "计算方法",
+    "title": "Monthly Expense",
+    "specialty": "数学",
+    "problem_id": "4135",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "计算方法",
+    "title": "Pasha and Phone",
+    "specialty": "数学",
+    "problem_id": "595B",
+    "source": "CodeForces"
+  },
+  {
+    "topic": "计算方法",
+    "title": "Expanding Rods",
+    "specialty": "数学",
+    "problem_id": "1905",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "计算方法",
+    "title": "Pie",
+    "specialty": "数学",
+    "problem_id": "100722C",
+    "source": "Gym"
+  },
+  {
+    "topic": "几何公式",
+    "title": "Area",
+    "specialty": "计算几何学",
+    "problem_id": "1265",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "叉积和点积的运用",
+    "title": "Building a Space Station",
+    "specialty": "计算几何学",
+    "problem_id": "2031",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "叉积和点积的运用",
+    "title": "Pipe",
+    "specialty": "计算几何学",
+    "problem_id": "1039",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "多边型的简单算法和相关判定",
+    "title": "Fishnet",
+    "specialty": "计算几何学",
+    "problem_id": "1408",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "多边型的简单算法和相关判定",
+    "title": "A Round Peg in a Ground Hole",
+    "specialty": "计算几何学",
+    "problem_id": "1584",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "凸包",
+    "title": "Beauty Contest",
+    "specialty": "计算几何学",
+    "problem_id": "2187",
+    "source": "OpenJudge"
+  },
+  {
+    "topic": "凸包",
+    "title": "Wall",
+    "specialty": "计算几何学",
+    "problem_id": "1113",
+    "source": "OpenJudge"
+  }
+]
