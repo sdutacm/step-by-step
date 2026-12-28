@@ -3,11 +3,12 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.errors import AppError
+from app.core.logging import log
 from app.core.security import get_credential_cipher
 from app.db.base import utcnow
 from app.db.models import RemoteSession, User
@@ -109,8 +110,7 @@ async def authenticate_with_sdut(
             user.avatar_url = str(remote_avatar)
         if user.status == "placeholder":
             user.status = "active"
-        if is_superadmin:
-            user.is_superadmin = True
+        user.is_superadmin = is_superadmin
         user.last_login_at = now
         user.updated_at = now
 
@@ -155,3 +155,38 @@ async def authenticate_with_sdut(
     await db.commit()
     await db.refresh(user)
     return user
+
+
+async def sync_superadmins(db: AsyncSession) -> tuple[int, int]:
+    """Synchronize users.is_superadmin to match settings.superadmin_username_set."""
+    configured = settings.superadmin_username_set
+    if configured:
+        cond = or_(
+            User.is_superadmin.is_(True),
+            func.lower(User.sdut_username).in_(configured),
+        )
+    else:
+        cond = User.is_superadmin.is_(True)
+
+    rows = (await db.execute(select(User).where(cond))).scalars().all()
+    now = utcnow()
+    promoted = 0
+    demoted = 0
+    for user in rows:
+        should_be = user.sdut_username.lower() in configured
+        if user.is_superadmin != should_be:
+            user.is_superadmin = should_be
+            user.updated_at = now
+            if should_be:
+                promoted += 1
+            else:
+                demoted += 1
+
+    if promoted or demoted:
+        await db.commit()
+        log.info(
+            "synced superadmins from SUPERADMIN_USERNAMES: promoted={}, demoted={}",
+            promoted,
+            demoted,
+        )
+    return promoted, demoted

@@ -120,6 +120,7 @@ async def test_placeholder_user_activates_on_first_sdut_login(
 
 async def test_superadmin_guard_on_steps_sync(
     api_client: httpx.AsyncClient,
+    db_session: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(settings, "superadmin_usernames", "rootadmin")
@@ -157,6 +158,27 @@ async def test_superadmin_guard_on_steps_sync(
     # Regular user gets 403 on scrape logs
     await api_client.post("/api/v1/auth/login", json={"username": "alice", "password": "secret"})
     assert (await api_client.get("/api/v1/admin/scrape-logs")).status_code == 403
+
+    # Changing SUPERADMIN_USERNAMES promotes new admins and demotes removed ones
+    from app.services.auth import sync_superadmins
+
+    monkeypatch.setattr(settings, "superadmin_usernames", "alice")
+    promoted, demoted = await sync_superadmins(db_session)
+    assert (promoted, demoted) == (1, 1)
+
+    relogin_old = await api_client.post(
+        "/api/v1/auth/login",
+        json={"username": "rootadmin", "password": "admin-password"},
+    )
+    assert relogin_old.status_code == 200
+    assert relogin_old.json()["is_superadmin"] is False
+
+    relogin_alice = await api_client.post(
+        "/api/v1/auth/login",
+        json={"username": "alice", "password": "secret"},
+    )
+    assert relogin_alice.status_code == 200
+    assert relogin_alice.json()["is_superadmin"] is True
 
 
 async def test_database_session_store_crud(

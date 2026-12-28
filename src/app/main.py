@@ -23,6 +23,8 @@ from app.config import settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import log, setup_logging
 from app.core.middleware import RequestContextMiddleware
+from app.db.session import async_session_factory
+from app.services.auth import sync_superadmins
 from app.services.judge import recover_pending_submissions
 from app.services.scheduler import worker_loop
 
@@ -39,6 +41,8 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     )
     bg_task: asyncio.Task[None] | None = None
     try:
+        async with async_session_factory() as db:
+            await sync_superadmins(db)
         await recover_pending_submissions()
         if settings.embed_worker:
             bg_task = asyncio.create_task(
