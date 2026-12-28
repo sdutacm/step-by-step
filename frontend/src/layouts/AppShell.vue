@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NButton, NIcon, NSelect, NTooltip } from 'naive-ui'
+import { NAvatar, NButton, NIcon, NSelect, NTooltip } from 'naive-ui'
 import {
   Building2,
   ClipboardList,
@@ -208,15 +208,29 @@ function goJoinInvite() {
           <span>账号绑定</span>
         </RouterLink>
 
-        <div class="mt-2 flex items-center justify-between px-2.5 pt-2">
-          <div class="min-w-0">
-            <p class="truncate text-xs font-medium text-[var(--foreground)]">
-              {{ auth.user?.nickname || auth.user?.sdut_username }}
-            </p>
-            <p class="truncate text-[11px] text-[var(--muted-foreground)]">
-              {{ auth.user?.sdut_username }}
-            </p>
-          </div>
+        <div class="mt-2 flex items-center justify-between gap-2 px-2 pt-2">
+          <RouterLink
+            v-if="auth.user"
+            :to="`/users/${encodeURIComponent(auth.user.sdut_username)}`"
+            class="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] px-1 py-1 transition-colors hover:bg-[var(--accent)]"
+          >
+            <NAvatar
+              round
+              :size="26"
+              :src="auth.user.avatar_url || undefined"
+              class="shrink-0"
+            >
+              {{ (auth.user.nickname || auth.user.sdut_username).slice(0, 1).toUpperCase() }}
+            </NAvatar>
+            <div class="min-w-0">
+              <p class="truncate text-xs font-medium text-[var(--foreground)]">
+                {{ auth.user.nickname || auth.user.sdut_username }}
+              </p>
+              <p class="truncate text-[11px] text-[var(--muted-foreground)]">
+                {{ auth.user.sdut_username }}
+              </p>
+            </div>
+          </RouterLink>
           <NTooltip trigger="hover">
             <template #trigger>
               <NButton quaternary size="tiny" @click="handleLogout">

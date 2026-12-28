@@ -512,9 +512,12 @@ onMounted(loadMatrix)
               class="sticky left-10 z-10 border-b border-r border-[var(--border)] bg-[var(--background)] px-3 group-hover:bg-[var(--accent)]"
             >
               <div class="flex items-baseline justify-between gap-2">
-                <span class="truncate font-medium text-[var(--foreground)]">
+                <RouterLink
+                  :to="`/users/${encodeURIComponent(m.sdut_username)}`"
+                  class="truncate font-medium text-[var(--foreground)] hover:underline"
+                >
                   {{ m.display_name }}
-                </span>
+                </RouterLink>
                 <span
                   v-if="m.student_id"
                   class="shrink-0 font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]"

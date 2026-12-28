@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.api.routers.users import resolve_sdut_avatar_url
 from app.api.schemas.auth import (
     CurrentUserResponse,
     LoginRequest,
@@ -101,7 +102,7 @@ async def _build_current_user_response(db: AsyncSession, user: User) -> CurrentU
         sdut_username=user.sdut_username,
         sdut_user_id=user.sdut_user_id,
         nickname=user.nickname,
-        avatar_url=user.avatar_url,
+        avatar_url=resolve_sdut_avatar_url(user.avatar_url),
         status=user.status,
         is_superadmin=user.is_superadmin,
         last_login_at=user.last_login_at,

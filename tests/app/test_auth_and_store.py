@@ -41,6 +41,14 @@ async def test_sdut_login_creates_user_and_persists_session(
     assert me_resp.status_code == 200
     assert me_resp.json()["sdut_username"] == "alice"
 
+    # Profile endpoint returns resolved avatar, heatmap range, and stats
+    prof_resp = await api_client.get("/api/v1/users/alice/profile")
+    assert prof_resp.status_code == 200
+    prof = prof_resp.json()
+    assert prof["sdut_username"] == "alice"
+    assert prof["avatar_url"] == "https://oj.sdutacm.cn/avatar/alice.png"
+    assert prof["heatmap_start"] <= prof["heatmap_end"]
+
     # Verify DatabaseSessionStore can load the saved SDUT session
     store = DatabaseSessionStore(db_session_factory)
     loaded = await store.load(SessionKey(user_id=str(body["id"]), platform=Platform.SDUT))

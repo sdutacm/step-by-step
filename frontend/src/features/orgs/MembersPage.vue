@@ -250,9 +250,12 @@ async function handleCommitImport() {
               class="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--accent)]/40"
             >
               <td class="px-4 py-2">
-                <div class="font-medium text-[var(--foreground)]">
+                <RouterLink
+                  :to="`/users/${encodeURIComponent(m.sdut_username)}`"
+                  class="font-medium text-[var(--foreground)] hover:underline"
+                >
                   {{ m.display_name || m.nickname || m.sdut_username }}
-                </div>
+                </RouterLink>
                 <div v-if="m.student_id" class="text-xs tabular-nums text-[var(--muted-foreground)]">
                   {{ m.student_id }}
                 </div>

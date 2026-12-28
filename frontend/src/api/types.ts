@@ -257,6 +257,78 @@ export interface ScrapeLogListResponse {
   page_size: number
 }
 
+export interface HeatmapDayItem {
+  date: string
+  count: number
+  ac_count: number
+}
+
+export interface ProfileRecentSubmission {
+  id: number
+  problem_id: number
+  platform: string
+  source_label: string
+  remote_problem_key: string
+  problem_title: string
+  verdict: string
+  language: string | null
+  submitted_at: string
+}
+
+export interface CFRatingPoint {
+  contest_id: number
+  contest_name: string
+  rank: number
+  old_rating: number
+  new_rating: number
+  updated_at: string
+}
+
+export interface CFProfileStats {
+  handle: string
+  rating: number | null
+  max_rating: number | null
+  rank: string | null
+  max_rank: string | null
+  history: CFRatingPoint[]
+}
+
+export interface UserProfile {
+  id: number
+  sdut_username: string
+  sdut_user_id: number | null
+  nickname: string
+  avatar_url: string | null
+  status: string
+  last_login_at: string | null
+  created_at: string
+  organizations: {
+    org_id: number
+    slug: string
+    name: string
+    role: string
+    display_name: string
+    student_id: string
+  }[]
+  bindings: {
+    platform: string
+    handle: string | null
+    is_valid: boolean
+  }[]
+  total_solved: number
+  total_submissions: number
+  solved_by_platform: Record<string, number>
+  active_days: number
+  current_streak: number
+  longest_streak: number
+  heatmap_start: string
+  heatmap_end: string
+  available_years: number[]
+  heatmap_days: HeatmapDayItem[]
+  recent_submissions: ProfileRecentSubmission[]
+  codeforces: CFProfileStats | null
+}
+
 export interface PlanSummary {
   id: number
   org_id: number

@@ -400,6 +400,26 @@ class CodeforcesAdapter(BaseAdapter):
     ) -> list[LanguageOption]:
         return list(_CF_LANGUAGES)
 
+    async def get_user_rating_profile(self, user_id: str) -> dict[str, Any]:
+        """Fetch current rank/rating (user.info) and contest history (user.rating)."""
+
+        async def _op(state: SessionState) -> dict[str, Any]:
+            creds = self._decrypt_cf_credentials(state)
+            info_rows = await self._call_cf_api("user.info", {"handles": creds.handle}, creds)
+            info = info_rows[0] if isinstance(info_rows, list) and info_rows else {}
+            rating_rows = await self._call_cf_api("user.rating", {"handle": creds.handle}, creds)
+            history = rating_rows if isinstance(rating_rows, list) else []
+            return {
+                "handle": info.get("handle") or creds.handle,
+                "rating": info.get("rating"),
+                "max_rating": info.get("maxRating"),
+                "rank": info.get("rank"),
+                "max_rank": info.get("maxRank"),
+                "history": history,
+            }
+
+        return await self._run_with_session(user_id, _op)
+
     async def _do_fetch_problem(
         self,
         state: SessionState | None,

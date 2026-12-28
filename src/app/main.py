@@ -16,6 +16,7 @@ from app.api.routers import (
     problems,
     remote_bindings,
     submissions,
+    users,
 )
 from app.config import settings
 from app.core.errors import register_exception_handlers
@@ -68,6 +69,7 @@ def create_app(*, enable_lifespan: bool = False) -> FastAPI:
     app.include_router(remote_bindings.router, prefix="/api/v1")
     app.include_router(submissions.router, prefix="/api/v1")
     app.include_router(plans.router, prefix="/api/v1")
+    app.include_router(users.router, prefix="/api/v1")
 
     return app
 

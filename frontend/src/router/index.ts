@@ -71,6 +71,11 @@ export const router = createRouter({
           component: () => import('@/features/admin/ScrapeLogsPage.vue'),
         },
         {
+          path: 'users/:username',
+          name: 'user-profile',
+          component: () => import('@/features/users/UserProfilePage.vue'),
+        },
+        {
           path: 'join/:code?',
           name: 'join',
           component: () => import('@/features/auth/JoinOrgPage.vue'),
