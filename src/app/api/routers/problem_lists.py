@@ -27,7 +27,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import get_db
-from app.services.steps_sync import normalize_step_problem
+from app.services.steps_sync import builtin_step_sort_key, normalize_step_problem
 
 router = APIRouter(prefix="/problem-lists", tags=["problem-lists"])
 
@@ -139,11 +139,21 @@ async def list_problem_lists(
             else:
                 stmt = stmt.where(ProblemList.org_id.is_(None))
 
-    lists = (
-        await db.execute(stmt.order_by(ProblemList.is_builtin.desc(), ProblemList.id.asc()))
-    ).scalars().all()
+    lists = list(
+        (
+            await db.execute(stmt.order_by(ProblemList.is_builtin.desc(), ProblemList.id.asc()))
+        ).scalars().all()
+    )
     if not lists:
         return []
+
+    lists.sort(
+        key=lambda p: (
+            0 if p.is_builtin else 1,
+            builtin_step_sort_key(p.title, p.slug) if p.is_builtin else (0, ""),
+            p.id,
+        )
+    )
 
     counts_rows = (
         await db.execute(

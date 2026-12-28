@@ -19,6 +19,7 @@ import { api, ApiError } from '@/api/client'
 import type { SubmissionFeedItem, SubmissionFeedResponse, SubmissionItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { problemPath } from '@/utils/problemRoute'
+import { normalizeLanguage } from '@/utils/language'
 
 const auth = useAuthStore()
 const message = useMessage()
@@ -259,8 +260,11 @@ async function copyCode(code: string) {
                   {{ item.verdict }}
                 </NTag>
               </td>
-              <td class="px-3 py-2 text-xs text-[var(--muted-foreground)]">
-                {{ item.language || '—' }}
+              <td
+                class="px-3 py-2 text-xs text-[var(--muted-foreground)]"
+                :title="item.language || undefined"
+              >
+                {{ normalizeLanguage(item.language) }}
               </td>
               <td class="whitespace-nowrap px-3 py-2 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
                 <span v-if="item.time_ms !== null">{{ item.time_ms }} ms</span>
@@ -327,7 +331,12 @@ async function copyCode(code: string) {
               <NTag size="tiny" :type="verdictTagType(drawerDetail.verdict)">
                 {{ drawerDetail.verdict }}
               </NTag>
-              <span class="text-[var(--muted-foreground)]">{{ drawerDetail.language || '—' }}</span>
+              <span
+                class="text-[var(--muted-foreground)]"
+                :title="drawerDetail.language || undefined"
+              >
+                {{ normalizeLanguage(drawerDetail.language) }}
+              </span>
               <span v-if="drawerDetail.time_ms !== null" class="tabular-nums text-[var(--muted-foreground)]">
                 {{ drawerDetail.time_ms }} ms
               </span>

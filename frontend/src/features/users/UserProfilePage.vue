@@ -9,6 +9,7 @@ import CodeforcesRatingChart from '@/components/ui/CodeforcesRatingChart.vue'
 import { api, ApiError } from '@/api/client'
 import type { UserProfile } from '@/api/types'
 import { problemPath } from '@/utils/problemRoute'
+import { normalizeLanguage } from '@/utils/language'
 
 const route = useRoute()
 const message = useMessage()
@@ -237,8 +238,11 @@ watch(selectedYear, () => {
                     </RouterLink>
                   </div>
                 </td>
-                <td class="w-28 px-2 py-2 text-xs text-[var(--muted-foreground)]">
-                  {{ sub.language || '—' }}
+                <td
+                  class="w-28 px-2 py-2 text-xs text-[var(--muted-foreground)]"
+                  :title="sub.language || undefined"
+                >
+                  {{ normalizeLanguage(sub.language) }}
                 </td>
                 <td class="w-40 whitespace-nowrap px-4 py-2 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
                   {{ new Date(sub.submitted_at).toLocaleString() }}

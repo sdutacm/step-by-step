@@ -14,6 +14,29 @@ from app.db.models import Problem, ProblemList, ProblemListItem
 
 _CF_ID_RE = re.compile(r"^(\d+)([A-Za-z][A-Za-z0-9]*)$")
 
+BUILTIN_STEP_ORDER: tuple[str, ...] = (
+    "程序设计基础一",
+    "程序设计基础二",
+    "数据结构",
+    "算法设计与分析上",
+    "算法设计与分析下",
+    "POJ初级",
+    "POJ中级",
+    "POJ高级",
+)
+_BUILTIN_ORDER_MAP: dict[str, int] = {name: idx for idx, name in enumerate(BUILTIN_STEP_ORDER)}
+
+
+def builtin_step_sort_key(title: str, slug: str | None = None) -> tuple[int, str]:
+    name = title.strip()
+    if name in _BUILTIN_ORDER_MAP:
+        return (_BUILTIN_ORDER_MAP[name], name)
+    if slug and slug.startswith("steps/") and slug.endswith(".json"):
+        stem = slug.removeprefix("steps/").removesuffix(".json")
+        if stem in _BUILTIN_ORDER_MAP:
+            return (_BUILTIN_ORDER_MAP[stem], stem)
+    return (len(BUILTIN_STEP_ORDER), name)
+
 
 @dataclass(frozen=True)
 class NormalizedProblem:
@@ -86,7 +109,7 @@ async def sync_builtin_steps(db: AsyncSession, steps_dir: Path) -> StepsSyncSumm
     if not steps_dir.exists():
         return summary
 
-    json_files = sorted(steps_dir.glob("*.json"))
+    json_files = sorted(steps_dir.glob("*.json"), key=lambda p: builtin_step_sort_key(p.stem))
     if not json_files:
         return summary
 

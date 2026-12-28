@@ -34,6 +34,7 @@ import type {
 } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { problemPath } from '@/utils/problemRoute'
+import { normalizeLanguage } from '@/utils/language'
 
 const route = useRoute()
 const router = useRouter()
@@ -863,7 +864,9 @@ onMounted(loadMatrix)
                 >
                   {{ sub.verdict }}
                 </NTag>
-                <span class="text-[var(--muted-foreground)]">{{ sub.language || '—' }}</span>
+                <span class="text-[var(--muted-foreground)]" :title="sub.language || undefined">
+                  {{ normalizeLanguage(sub.language) }}
+                </span>
                 <span v-if="sub.time_ms !== null" class="tabular-nums text-[var(--muted-foreground)]">
                   {{ sub.time_ms }} ms
                 </span>

@@ -9,6 +9,7 @@ import { api, ApiError } from '@/api/client'
 import type { LanguageOption, ProblemDetail, SubmissionItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import { normalizeLanguage } from '@/utils/language'
 
 const route = useRoute()
 const router = useRouter()
@@ -447,7 +448,9 @@ onBeforeUnmount(closeSse)
                 >
                   {{ sub.verdict }}
                 </NTag>
-                <span class="text-[var(--muted-foreground)]">{{ sub.language || '—' }}</span>
+                <span class="text-[var(--muted-foreground)]" :title="sub.language || undefined">
+                  {{ normalizeLanguage(sub.language) }}
+                </span>
               </div>
               <div class="flex items-center gap-3 tabular-nums text-[11px] text-[var(--muted-foreground)]">
                 <span v-if="sub.time_ms !== null">{{ sub.time_ms }} ms</span>
