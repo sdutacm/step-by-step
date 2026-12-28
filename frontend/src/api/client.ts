@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n'
+
 export class ApiError extends Error {
   status: number
   code: string
@@ -27,7 +29,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!resp.ok) {
     let code = 'HTTP_ERROR'
-    let message = `请求失败 (${resp.status})`
+    let message = i18n.global.t('common.state.requestFailed', { status: resp.status })
     let detail: unknown = null
     try {
       const body = await resp.json()
@@ -48,6 +50,20 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     return undefined as T
   }
   return (await resp.json()) as T
+}
+
+// Localize known backend error codes; unknown codes keep the server's message.
+export function apiErrorText(err: unknown): string {
+  if (err instanceof ApiError) {
+    const key = `errors.${err.code}`
+    if (i18n.global.te(key)) {
+      const params =
+        err.detail && typeof err.detail === 'object' ? (err.detail as Record<string, unknown>) : {}
+      return i18n.global.t(key, params)
+    }
+    return err.message
+  }
+  return err instanceof Error ? err.message : String(err)
 }
 
 export const api = {

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { CFProfileStats, CFRatingPoint } from '@/api/types'
 
+const { t, d } = useI18n()
 const props = defineProps<{
   stats: CFProfileStats
 }>()
@@ -129,7 +131,7 @@ const chart = computed(() => {
     <!-- Top rating summary -->
     <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
       <div class="flex flex-wrap items-baseline gap-3">
-        <h3 class="text-sm font-medium text-[var(--foreground)]">Codeforces Rating</h3>
+        <h3 class="text-sm font-medium text-[var(--foreground)]">{{ t('users.rating.title') }}</h3>
         <a
           :href="`https://codeforces.com/profile/${encodeURIComponent(stats.handle)}`"
           target="_blank"
@@ -142,7 +144,7 @@ const chart = computed(() => {
 
       <div class="flex flex-wrap items-baseline gap-4 text-xs tabular-nums">
         <div v-if="stats.rating !== null">
-          <span class="text-[var(--muted-foreground)]">当前：</span>
+          <span class="text-[var(--muted-foreground)]">{{ t('users.rating.current') }}</span>
           <strong class="text-sm font-semibold" :style="{ color: cfRatingColor(stats.rating) }">
             {{ stats.rating }}
           </strong>
@@ -155,7 +157,7 @@ const chart = computed(() => {
           </span>
         </div>
         <div v-if="stats.max_rating !== null">
-          <span class="text-[var(--muted-foreground)]">最高：</span>
+          <span class="text-[var(--muted-foreground)]">{{ t('users.rating.max') }}</span>
           <strong class="font-semibold" :style="{ color: cfRatingColor(stats.max_rating) }">
             {{ stats.max_rating }}
           </strong>
@@ -168,7 +170,7 @@ const chart = computed(() => {
           </span>
         </div>
         <div class="text-[var(--muted-foreground)]">
-          {{ stats.history.length }} 场计分赛
+          {{ t('users.rating.contestCount', { n: stats.history.length }) }}
         </div>
       </div>
     </div>
@@ -281,8 +283,8 @@ const chart = computed(() => {
           {{ hovered.point.contest_name }}
         </div>
         <div class="mt-1 flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
-          <span>{{ new Date(hovered.point.updated_at).toLocaleDateString() }}</span>
-          <span>Rank #{{ hovered.point.rank }}</span>
+          <span>{{ d(new Date(hovered.point.updated_at), 'date') }}</span>
+          <span>{{ t('users.rating.rank', { rank: hovered.point.rank }) }}</span>
         </div>
         <div class="mt-1 flex items-baseline gap-1.5">
           <strong class="text-sm font-semibold" :style="{ color: cfRatingColor(hovered.point.new_rating) }">
@@ -306,7 +308,7 @@ const chart = computed(() => {
       v-else
       class="py-6 text-center text-xs text-[var(--muted-foreground)]"
     >
-      暂无计分比赛记录
+      {{ t('users.rating.empty') }}
     </div>
   </div>
 </template>

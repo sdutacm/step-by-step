@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { NButton, NInput, NModal, NSelect, NTag, useDialog, useMessage } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import { api, ApiError } from '@/api/client'
+import { api, ApiError, apiErrorText } from '@/api/client'
 import type { ProblemListDetail, ProblemListItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { problemPath } from '@/utils/problemRoute'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const auth = useAuthStore()
 const message = useMessage()
 const dialog = useDialog()
@@ -57,7 +59,7 @@ const groupedItems = computed(() => {
   const groups: { specialty: string; items: ProblemListItem[] }[] = []
   const map = new Map<string, ProblemListItem[]>()
   for (const it of items) {
-    const key = it.specialty || '未分类'
+    const key = it.specialty || t('common.field.uncategorized')
     if (!map.has(key)) {
       map.set(key, [])
       groups.push({ specialty: key, items: map.get(key)! })
@@ -72,7 +74,7 @@ async function loadDetail() {
   try {
     detail.value = await api.get<ProblemListDetail>(`/problem-lists/${listId.value}`)
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载题单失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('lists.detail.message.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -108,9 +110,9 @@ async function saveItems() {
       items: valid,
     })
     showEdit.value = false
-    message.success('题单题目已保存')
+    message.success(t('lists.detail.message.saved'))
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '保存失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('lists.detail.message.saveFailed'))
   } finally {
     savingItems.value = false
   }
@@ -119,17 +121,19 @@ async function saveItems() {
 function confirmDelete() {
   if (!detail.value) return
   dialog.error({
-    title: `删除题单「${detail.value.title}」？`,
-    content: '若该题单已被计划绑定，需先从计划中移除后才能删除。',
-    positiveText: '删除题单',
-    negativeText: '取消',
+    title: t('lists.detail.message.deleteTitle', { title: detail.value.title }),
+    content: t('lists.detail.message.deleteContent'),
+    positiveText: t('lists.detail.message.deleteConfirm'),
+    negativeText: t('common.action.cancel'),
     onPositiveClick: async () => {
       try {
         await api.delete(`/problem-lists/${listId.value}`)
-        message.success('题单已删除')
+        message.success(t('lists.detail.message.deleteDone'))
         router.push('/lists')
       } catch (err) {
-        message.error(err instanceof ApiError ? err.message : '删除失败')
+        message.error(
+          err instanceof ApiError ? apiErrorText(err) : t('lists.detail.message.deleteFailed'),
+        )
       }
     },
   })
@@ -141,8 +145,8 @@ onMounted(loadDetail)
 <template>
   <div class="flex h-full flex-col">
     <PageHeader
-      :title="detail?.title || '题单详情'"
-      :subtitle="detail ? `共 ${detail.items.length} 题` : ''"
+      :title="detail?.title || t('lists.detail.title')"
+      :subtitle="detail ? t('lists.detail.subtitle', { count: detail.items.length }) : ''"
     >
       <template #actions>
         <NSelect
@@ -150,7 +154,7 @@ onMounted(loadDetail)
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="全部章节"
+          :placeholder="t('lists.detail.filterSpecialty')"
           class="w-44"
           :options="specialtyOptions"
         />
@@ -158,12 +162,14 @@ onMounted(loadDetail)
           v-model:value="search"
           size="small"
           clearable
-          placeholder="搜索题号 / 标题 / 知识点"
+          :placeholder="t('lists.detail.searchPlaceholder')"
           class="w-48"
         />
-        <NButton v-if="canEdit" size="small" @click="openEditModal">编辑题目</NButton>
+        <NButton v-if="canEdit" size="small" @click="openEditModal">
+          {{ t('lists.detail.edit') }}
+        </NButton>
         <NButton v-if="canEdit && !detail?.is_builtin" size="small" quaternary type="error" @click="confirmDelete">
-          删除
+          {{ t('lists.detail.delete') }}
         </NButton>
       </template>
     </PageHeader>
@@ -171,8 +177,8 @@ onMounted(loadDetail)
     <div class="flex-1 space-y-5 overflow-y-auto px-6 py-4">
       <EmptyState
         v-if="!loading && groupedItems.length === 0"
-        title="暂无题目"
-        description="点击「编辑题目」添加 SDUTOJ、OpenJudge 或 Codeforces/Gym 题目。"
+        :title="t('lists.detail.empty.title')"
+        :description="t('lists.detail.empty.description')"
       />
 
       <section
@@ -185,7 +191,7 @@ onMounted(loadDetail)
         >
           <span class="text-xs font-semibold text-[var(--foreground)]">{{ group.specialty }}</span>
           <span class="text-xs tabular-nums text-[var(--muted-foreground)]">
-            {{ group.items.length }} 题
+            {{ t('lists.detail.groupCount', { n: group.items.length }) }}
           </span>
         </div>
         <table class="w-full border-collapse text-left text-[13px]">
@@ -219,7 +225,7 @@ onMounted(loadDetail)
                   rel="noopener noreferrer"
                   class="cursor-pointer text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:underline"
                 >
-                  原题
+                  {{ t('lists.detail.original') }}
                 </a>
               </td>
             </tr>
@@ -228,7 +234,7 @@ onMounted(loadDetail)
       </section>
     </div>
 
-    <NModal v-model:show="showEdit" preset="card" title="编辑题单题目" class="max-w-4xl">
+    <NModal v-model:show="showEdit" preset="card" :title="t('lists.detail.editModal.title')" class="max-w-4xl">
       <div class="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
         <div
           v-for="(row, idx) in editRows"
@@ -246,10 +252,30 @@ onMounted(loadDetail)
               { label: 'Gym', value: 'Gym' },
             ]"
           />
-          <NInput v-model:value="row.problem_id" size="small" placeholder="题号" class="col-span-2" />
-          <NInput v-model:value="row.title" size="small" placeholder="标题（选填）" class="col-span-3" />
-          <NInput v-model:value="row.specialty" size="small" placeholder="章节" class="col-span-2" />
-          <NInput v-model:value="row.topic" size="small" placeholder="知识点" class="col-span-2" />
+          <NInput
+            v-model:value="row.problem_id"
+            size="small"
+            :placeholder="t('lists.detail.editModal.idPlaceholder')"
+            class="col-span-2"
+          />
+          <NInput
+            v-model:value="row.title"
+            size="small"
+            :placeholder="t('lists.detail.editModal.titlePlaceholder')"
+            class="col-span-3"
+          />
+          <NInput
+            v-model:value="row.specialty"
+            size="small"
+            :placeholder="t('lists.detail.editModal.specialtyPlaceholder')"
+            class="col-span-2"
+          />
+          <NInput
+            v-model:value="row.topic"
+            size="small"
+            :placeholder="t('lists.detail.editModal.topicPlaceholder')"
+            class="col-span-2"
+          />
           <NButton
             size="tiny"
             quaternary
@@ -257,16 +283,16 @@ onMounted(loadDetail)
             class="col-span-1"
             @click="editRows.splice(idx, 1)"
           >
-            删
+            {{ t('lists.detail.editModal.removeRow') }}
           </NButton>
         </div>
       </div>
       <div class="mt-4 flex items-center justify-between">
-        <NButton size="small" @click="addRow">添加一行</NButton>
+        <NButton size="small" @click="addRow">{{ t('lists.detail.editModal.addRow') }}</NButton>
         <div class="flex gap-2">
-          <NButton size="small" @click="showEdit = false">取消</NButton>
+          <NButton size="small" @click="showEdit = false">{{ t('common.action.cancel') }}</NButton>
           <NButton size="small" type="primary" :loading="savingItems" @click="saveItems">
-            保存题单
+            {{ t('lists.detail.editModal.save') }}
           </NButton>
         </div>
       </div>

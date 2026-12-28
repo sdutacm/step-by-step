@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { NButton, NForm, NFormItem, NInput, useMessage } from 'naive-ui'
 import { useAuthStore } from '@/stores/auth'
-import { ApiError } from '@/api/client'
+import { ApiError, apiErrorText } from '@/api/client'
 import BrandMark from '@/components/ui/BrandMark.vue'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const message = useMessage()
+const { t } = useI18n()
 
 const username = ref('')
 const password = ref('')
@@ -17,7 +19,7 @@ const loading = ref(false)
 
 async function handleSubmit() {
   if (!username.value.trim() || !password.value) {
-    message.warning('请输入 SDUTOJ 用户名和密码')
+    message.warning(t('auth.login.warning'))
     return
   }
   loading.value = true
@@ -33,7 +35,7 @@ async function handleSubmit() {
       await router.replace('/plans')
     }
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '登录失败，请稍后重试')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('auth.login.failed'))
   } finally {
     loading.value = false
   }
@@ -51,25 +53,25 @@ async function handleSubmit() {
           Step-by-Step
         </h1>
         <p class="mt-1 text-xs text-[var(--muted-foreground)]">
-          使用 SDUTOJ 账号直接登录，首次登录将自动激活并绑定你的 SDUTOJ 会话。
+          {{ t('auth.login.subtitle') }}
         </p>
       </div>
 
       <NForm @submit.prevent="handleSubmit">
-        <NFormItem label="SDUTOJ 用户名">
+        <NFormItem :label="t('auth.login.usernameLabel')">
           <NInput
             v-model:value="username"
-            placeholder="输入 SDUTOJ 用户名"
+            :placeholder="t('auth.login.usernamePlaceholder')"
             autocomplete="username"
             @keyup.enter="handleSubmit"
           />
         </NFormItem>
-        <NFormItem label="密码">
+        <NFormItem :label="t('auth.login.passwordLabel')">
           <NInput
             v-model:value="password"
             type="password"
             show-password-on="click"
-            placeholder="输入 SDUTOJ 密码"
+            :placeholder="t('auth.login.passwordPlaceholder')"
             autocomplete="current-password"
             @keyup.enter="handleSubmit"
           />
@@ -81,7 +83,7 @@ async function handleSubmit() {
           attr-type="submit"
           class="mt-2"
         >
-          登录
+          {{ t('auth.login.submit') }}
         </NButton>
       </NForm>
     </div>

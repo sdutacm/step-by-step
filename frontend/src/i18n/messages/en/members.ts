@@ -1,0 +1,93 @@
+import zhCN from '../zh-CN/members'
+
+const en: typeof zhCN = {
+  title: 'Members',
+  total: '{n} member | {n} members',
+  searchPlaceholder: 'Search name / student ID / username',
+  statusAll: 'All statuses',
+  status: {
+    active: 'Active members',
+    pending: 'Pending',
+  },
+  import: 'Batch Import',
+  add: 'Add Member',
+  empty: {
+    title: 'No members yet',
+    description: 'Batch import SDUTOJ usernames, or create an invite code so members can join themselves',
+  },
+  loadFailed: 'Failed to load members',
+  updated: 'Updated',
+  updateFailed: 'Failed to update',
+  remove: {
+    title: 'Remove "{name}"?',
+    content:
+      'This member will be removed from the organization and all its training plans. Existing submissions are kept',
+    confirm: 'Remove Member',
+  },
+  removed: 'Member removed',
+  removeFailed: 'Failed to remove',
+  addWarning: 'Enter an SDUTOJ username',
+  added: 'Member added',
+  addFailed: 'Failed to add',
+  addModal: {
+    title: 'Add Member / Assign Admin',
+    usernameLabel: 'SDUTOJ username',
+    usernamePlaceholder: 'Users who have never signed in get a placeholder account automatically',
+    roleLabel: 'Role in organization',
+    roleAdmin: 'Organization admin',
+    roleMember: 'Member',
+    displayNameLabel: 'Name (optional)',
+    displayNamePlaceholder: 'Display name',
+    studentIdLabel: 'Student ID (optional)',
+    studentIdPlaceholder: 'Student ID / number',
+    submit: 'Add',
+  },
+  table: {
+    name: 'Name / Student ID',
+    accountStatus: 'Account status',
+    platforms: 'Bound platforms',
+    role: 'Role',
+  },
+  accountStatus: {
+    placeholder: 'Placeholder',
+    active: 'Active',
+  },
+  binding: {
+    bound: 'Bound',
+  },
+  role: {
+    admin: 'Admin',
+    member: 'Member',
+  },
+  action: {
+    approve: 'Approve',
+    reject: 'Reject',
+    revokeAdmin: 'Revoke Admin',
+    makeAdmin: 'Make Admin',
+  },
+  importModal: {
+    title: 'Import Members',
+    desc: 'Upload a CSV or Excel (.xlsx) file with columns: {username} (required), {name} (optional), {studentId} (optional). New users get placeholder accounts and are activated automatically on first SDUTOJ login',
+    colName: 'display_name',
+    colStudentId: 'student_id',
+    parsing: 'Parsing...',
+    chooseFile: 'Choose file (.csv / .xlsx)',
+    downloadTemplate: 'Download CSV template',
+    template: '\ufeffsdut_username,display_name,student_id\n20260001,Zhang San,20260001\n',
+    parseFailed: 'Failed to parse file',
+    commitFailed: 'Import failed',
+    toCreate: 'New placeholder accounts',
+    toLink: 'Link existing accounts',
+    skipped: 'Skipped / error rows',
+    linkExisting: 'Link {count} existing accounts directly to this organization',
+    skippedTitle: 'Skipped rows',
+    skippedRow: 'Row {row} ({username}): {reason}',
+    emptyUsername: 'empty',
+    reselect: 'Choose Again',
+    confirm: 'Confirm Import',
+    done: 'Import finished: {created} new placeholder accounts, {linked} existing accounts linked, {skipped} rows skipped',
+    finish: 'Done',
+  },
+}
+
+export default en

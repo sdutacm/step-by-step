@@ -1,0 +1,46 @@
+export default {
+  title: '提交记录',
+  subtitle: '{scope} · 共 {count} 条',
+  scope: {
+    mine: '仅看自己',
+    org: '{name} 成员',
+    all: '全部可见记录',
+  },
+  filter: {
+    onlyMine: '只看自己',
+    platform: '平台',
+    verdict: '结果',
+    source: '来源',
+    searchPlaceholder: '搜索成员 / 题目',
+    sourceSite: '站内提交',
+    sourceRemote: '远程同步',
+  },
+  table: {
+    time: '提交时间',
+    member: '成员',
+    problem: '题目',
+    verdict: '结果',
+    language: '语言',
+    timeMemory: '耗时 / 内存',
+    source: '来源',
+    sourceSite: '站内',
+    sourceRemote: '同步',
+    code: '代码',
+    viewRemote: '查看原 OJ 提交',
+  },
+  empty: {
+    title: '暂无提交记录',
+    description: '调整筛选条件，或在题目页面提交代码、在账号绑定页同步远程记录。',
+  },
+  drawer: {
+    title: '{name} · {problem}',
+    loading: '加载提交详情中...',
+    copyCode: '复制代码',
+    noCode: '该记录无站内源代码。',
+  },
+  message: {
+    loadFailed: '加载提交记录失败',
+    codeLoadFailed: '加载代码失败',
+    copiedCode: '已复制代码',
+  },
+}

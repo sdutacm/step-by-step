@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { NAvatar, NTag, useMessage } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ContributionHeatmap from '@/components/ui/ContributionHeatmap.vue'
 import CodeforcesRatingChart from '@/components/ui/CodeforcesRatingChart.vue'
-import { api, ApiError } from '@/api/client'
+import { api, apiErrorText, ApiError } from '@/api/client'
 import type { UserProfile } from '@/api/types'
 import { problemPath } from '@/utils/problemRoute'
 import { normalizeLanguage } from '@/utils/language'
 
+const { t, d } = useI18n()
 const route = useRoute()
 const message = useMessage()
 
@@ -42,7 +44,7 @@ async function loadProfile() {
     )
   } catch (err) {
     profile.value = null
-    message.error(err instanceof ApiError ? err.message : '加载用户主页失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('users.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -61,19 +63,19 @@ watch(selectedYear, () => {
 <template>
   <div class="flex h-full flex-col overflow-hidden">
     <PageHeader
-      :title="profile ? profile.nickname : '用户主页'"
+      :title="profile ? profile.nickname : t('users.title')"
       :subtitle="profile ? `@${profile.sdut_username}` : ''"
     />
 
     <div class="flex-1 overflow-y-auto px-6 py-5">
       <div v-if="loading && !profile" class="py-16 text-center text-xs text-[var(--muted-foreground)]">
-        加载中...
+        {{ t('users.loading') }}
       </div>
 
       <EmptyState
         v-else-if="!profile"
-        title="无法查看该用户主页"
-        description="用户不存在，或你与该用户不在同一组织中。"
+        :title="t('users.notFound.title')"
+        :description="t('users.notFound.description')"
       />
 
       <div v-else class="mx-auto max-w-5xl space-y-5">
@@ -112,7 +114,10 @@ watch(selectedYear, () => {
               <!-- Bound Remote OJ Handles -->
               <div v-if="profile.bindings.length > 0" class="mt-2 flex flex-wrap gap-2 text-xs text-[var(--muted-foreground)]">
                 <span v-for="b in profile.bindings" :key="b.platform" class="font-mono">
-                  {{ b.platform }}: <strong class="font-medium text-[var(--foreground)]">{{ b.handle || '已绑' }}</strong>
+                  {{ b.platform }}:
+                  <strong class="font-medium text-[var(--foreground)]">
+                    {{ b.handle || t('users.boundHandleFallback') }}
+                  </strong>
                 </span>
               </div>
             </div>
@@ -122,19 +127,25 @@ watch(selectedYear, () => {
           <div class="grid grid-cols-4 gap-3 rounded-[var(--radius-sm)] bg-[var(--sidebar)] px-4 py-3 text-center tabular-nums">
             <div>
               <div class="text-lg font-semibold text-[var(--foreground)]">{{ profile.total_solved }}</div>
-              <div class="text-[11px] text-[var(--muted-foreground)]">累计 AC</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">{{ t('users.stats.solved') }}</div>
             </div>
             <div>
               <div class="text-lg font-semibold text-[var(--foreground)]">{{ profile.total_submissions }}</div>
-              <div class="text-[11px] text-[var(--muted-foreground)]">总提交</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">
+                {{ t('users.stats.submissions') }}
+              </div>
             </div>
             <div>
               <div class="text-lg font-semibold text-[var(--foreground)]">{{ profile.active_days }}</div>
-              <div class="text-[11px] text-[var(--muted-foreground)]">活跃天数</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">
+                {{ t('users.stats.activeDays') }}
+              </div>
             </div>
             <div>
               <div class="text-lg font-semibold text-[var(--foreground)]">{{ profile.longest_streak }}</div>
-              <div class="text-[11px] text-[var(--muted-foreground)]">最长连续</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">
+                {{ t('users.stats.longestStreak') }}
+              </div>
             </div>
           </div>
         </section>
@@ -143,10 +154,20 @@ watch(selectedYear, () => {
         <section class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm font-medium text-[var(--foreground)]">提交热力图</h3>
+              <h3 class="text-sm font-medium text-[var(--foreground)]">{{ t('users.heatmap.title') }}</h3>
               <p class="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
-                {{ selectedYear ? `${selectedYear} 年` : '过去一年' }}共 {{ windowSubmissionCount }} 次提交 · 活跃 {{ profile.active_days }} 天
-                <span v-if="profile.current_streak > 0">· 当前连续 {{ profile.current_streak }} 天</span>
+                {{
+                  t('users.heatmap.summary', {
+                    range: selectedYear
+                      ? t('users.heatmap.rangeYear', { year: selectedYear })
+                      : t('users.heatmap.rangeLastYear'),
+                    n: windowSubmissionCount,
+                    days: profile.active_days,
+                  })
+                }}
+                <span v-if="profile.current_streak > 0">
+                  · {{ t('users.heatmap.currentStreak', { n: profile.current_streak }) }}
+                </span>
               </p>
             </div>
 
@@ -162,7 +183,7 @@ watch(selectedYear, () => {
                 "
                 @click="selectedYear = null"
               >
-                近一年
+                {{ t('users.heatmap.rangeLastYearButton') }}
               </button>
               <button
                 v-for="y in profile.available_years"
@@ -193,7 +214,9 @@ watch(selectedYear, () => {
             class="mt-4 flex flex-wrap gap-4 border-t border-[var(--border)] pt-3 text-xs tabular-nums text-[var(--muted-foreground)]"
           >
             <span v-for="(cnt, plat) in profile.solved_by_platform" :key="plat">
-              {{ plat }}：<strong class="font-medium text-[var(--foreground)]">{{ cnt }}</strong> 题 AC
+              {{ plat }}{{ t('users.heatmap.platformColon')
+              }}<strong class="font-medium text-[var(--foreground)]">{{ cnt }}</strong>
+              {{ t('users.heatmap.solvedUnit') }}
             </span>
           </div>
         </section>
@@ -209,10 +232,10 @@ watch(selectedYear, () => {
         <!-- Recent Submissions -->
         <section class="overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)]">
           <div class="border-b border-[var(--border)] bg-[var(--sidebar)] px-4 py-2.5">
-            <h3 class="text-xs font-semibold text-[var(--foreground)]">最近提交</h3>
+            <h3 class="text-xs font-semibold text-[var(--foreground)]">{{ t('users.recent.title') }}</h3>
           </div>
           <div v-if="profile.recent_submissions.length === 0" class="py-10 text-center text-xs text-[var(--muted-foreground)]">
-            暂无提交记录
+            {{ t('users.recent.empty') }}
           </div>
           <table v-else class="w-full border-collapse text-left text-[13px]">
             <tbody>
@@ -245,7 +268,7 @@ watch(selectedYear, () => {
                   {{ normalizeLanguage(sub.language) }}
                 </td>
                 <td class="w-40 whitespace-nowrap px-4 py-2 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
-                  {{ new Date(sub.submitted_at).toLocaleString() }}
+                  {{ d(new Date(sub.submitted_at), 'datetime') }}
                 </td>
               </tr>
             </tbody>

@@ -1,0 +1,27 @@
+export default {
+  login: {
+    subtitle: '使用 SDUTOJ 账号直接登录，首次登录将自动激活并绑定你的 SDUTOJ 会话。',
+    usernameLabel: 'SDUTOJ 用户名',
+    usernamePlaceholder: '输入 SDUTOJ 用户名',
+    passwordLabel: '密码',
+    passwordPlaceholder: '输入 SDUTOJ 密码',
+    submit: '登录',
+    warning: '请输入 SDUTOJ 用户名和密码',
+    failed: '登录失败，请稍后重试',
+  },
+  join: {
+    title: '加入组织',
+    subtitle: '输入组织管理员提供的邀请码加入对应组织',
+    codeLabel: '邀请码',
+    codePlaceholder: '例如 A1B2C3D4',
+    displayNameLabel: '真实姓名（选填）',
+    displayNamePlaceholder: '在组织进度大表中展示的名称',
+    studentIdLabel: '学号 / 编号（选填）',
+    studentIdPlaceholder: '便于管理员按学号排序与核对',
+    submit: '加入组织',
+    warning: '请输入邀请码',
+    success: '已加入组织「{name}」',
+    pending: '已提交加入「{name}」的申请，等待管理员审批',
+    failed: '加入失败',
+  },
+}

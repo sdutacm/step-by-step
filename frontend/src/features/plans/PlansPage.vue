@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
   NButton,
@@ -16,11 +17,12 @@ import {
 } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import { api, ApiError } from '@/api/client'
+import { api, ApiError, apiErrorText } from '@/api/client'
 import type { OrgMemberList, PlanSummary, ProblemListSummary } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
+const { t, d } = useI18n()
 const auth = useAuthStore()
 const message = useMessage()
 const dialog = useDialog()
@@ -53,7 +55,7 @@ async function loadPlans() {
   try {
     plans.value = await api.get<PlanSummary[]>(`/orgs/${orgId.value}/plans`)
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载计划失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('plans.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -84,13 +86,13 @@ async function openCreateModal() {
     }
     showCreate.value = true
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载题单或成员失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('plans.loadOptionsFailed'))
   }
 }
 
 async function handleCreate() {
   if (!orgId.value || !form.value.title.trim() || form.value.list_ids.length === 0) {
-    message.warning('请填写计划名称并至少选择一个题单')
+    message.warning(t('plans.create.validate'))
     return
   }
   creating.value = true
@@ -106,10 +108,10 @@ async function handleCreate() {
       hide_others_progress: form.value.hide_others_progress,
     })
     showCreate.value = false
-    message.success('计划已创建')
+    message.success(t('plans.created'))
     router.push(`/plans/${created.id}`)
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '创建计划失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('plans.createFailed'))
   } finally {
     creating.value = false
   }
@@ -117,17 +119,17 @@ async function handleCreate() {
 
 function confirmDelete(plan: PlanSummary) {
   dialog.error({
-    title: `删除计划「${plan.title}」？`,
-    content: '将移除该计划的配置与成员关联，不会删除成员已有的提交记录。',
-    positiveText: '删除计划',
-    negativeText: '取消',
+    title: t('plans.delete.title', { title: plan.title }),
+    content: t('plans.delete.content'),
+    positiveText: t('plans.delete.confirm'),
+    negativeText: t('plans.delete.cancel'),
     onPositiveClick: async () => {
       try {
         await api.delete(`/plans/${plan.id}`)
         await loadPlans()
-        message.success('计划已删除')
+        message.success(t('plans.deleted'))
       } catch (err) {
-        message.error(err instanceof ApiError ? err.message : '删除失败')
+        message.error(err instanceof ApiError ? apiErrorText(err) : t('plans.deleteFailed'))
       }
     },
   })
@@ -137,8 +139,12 @@ function confirmDelete(plan: PlanSummary) {
 <template>
   <div class="flex h-full flex-col">
     <PageHeader
-      title="计划"
-      :subtitle="auth.currentOrg ? `${auth.currentOrg.name} · 训练计划与进度追踪` : '请先加入或选择组织'"
+      :title="t('plans.title')"
+      :subtitle="
+        auth.currentOrg
+          ? t('plans.subtitle', { name: auth.currentOrg.name })
+          : t('plans.noOrgSubtitle')
+      "
     >
       <template #actions>
         <NButton
@@ -147,7 +153,7 @@ function confirmDelete(plan: PlanSummary) {
           size="small"
           @click="openCreateModal"
         >
-          新建计划
+          {{ t('plans.create.button') }}
         </NButton>
       </template>
     </PageHeader>
@@ -155,21 +161,25 @@ function confirmDelete(plan: PlanSummary) {
     <div class="flex-1 overflow-y-auto px-6 py-5">
       <EmptyState
         v-if="!orgId"
-        title="尚未加入组织"
-        description="凭邀请码加入组织后，即可查看参与的训练计划与做题进度矩阵。"
+        :title="t('plans.noOrg.title')"
+        :description="t('plans.noOrg.description')"
       >
         <template #action>
-          <NButton type="primary" size="small" @click="router.push('/join')">加入组织</NButton>
+          <NButton type="primary" size="small" @click="router.push('/join')">
+            {{ t('plans.noOrg.action') }}
+          </NButton>
         </template>
       </EmptyState>
 
       <EmptyState
         v-else-if="!loading && plans.length === 0"
-        title="暂无训练计划"
-        description="组织管理员可创建计划，绑定一个或多个题单与成员，实时追踪完成矩阵。"
+        :title="t('plans.empty.title')"
+        :description="t('plans.empty.description')"
       >
         <template v-if="auth.isCurrentOrgAdmin" #action>
-          <NButton type="primary" size="small" @click="openCreateModal">新建计划</NButton>
+          <NButton type="primary" size="small" @click="openCreateModal">
+            {{ t('plans.create.button') }}
+          </NButton>
         </template>
       </EmptyState>
 
@@ -187,28 +197,36 @@ function confirmDelete(plan: PlanSummary) {
               >
                 {{ p.title }}
               </RouterLink>
-              <NTag v-if="p.status === 'archived'" size="tiny">已归档</NTag>
+              <NTag v-if="p.status === 'archived'" size="tiny">{{ t('plans.card.archived') }}</NTag>
             </div>
             <p v-if="p.description" class="mt-1 line-clamp-2 text-xs text-[var(--muted-foreground)]">
               {{ p.description }}
             </p>
             <div class="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-[var(--muted-foreground)]">
-              <span>{{ p.problem_count }} 题</span>
-              <span>{{ p.member_count }} 人</span>
-              <span v-if="p.end_at">截止 {{ new Date(p.end_at).toLocaleDateString() }}</span>
+              <span>{{ t('plans.card.problemCount', { n: p.problem_count }) }}</span>
+              <span>{{ t('plans.card.memberCount', { n: p.member_count }) }}</span>
+              <span v-if="p.end_at">
+                {{ t('plans.card.dueDate', { date: d(new Date(p.end_at), 'date') }) }}
+              </span>
             </div>
 
             <div class="mt-3 grid grid-cols-3 gap-2 rounded-[var(--radius-sm)] bg-[var(--sidebar)] px-3 py-2 text-xs tabular-nums">
               <div>
-                <div class="text-[11px] text-[var(--muted-foreground)]">通过</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">
+                  {{ t('plans.card.solved') }}
+                </div>
                 <div class="font-medium text-[var(--foreground)]">{{ p.solved_pairs }}</div>
               </div>
               <div>
-                <div class="text-[11px] text-[var(--muted-foreground)]">提交</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">
+                  {{ t('plans.card.submitted') }}
+                </div>
                 <div class="font-medium text-[var(--foreground)]">{{ p.submission_count }}</div>
               </div>
               <div>
-                <div class="text-[11px] text-[var(--muted-foreground)]">通过率</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">
+                  {{ t('plans.card.passRate') }}
+                </div>
                 <div class="font-medium text-[var(--foreground)]">{{ p.pass_rate }}%</div>
               </div>
             </div>
@@ -219,7 +237,7 @@ function confirmDelete(plan: PlanSummary) {
               :to="`/plans/${p.id}`"
               class="text-xs font-medium text-[var(--foreground)] hover:underline"
             >
-              打开进度大表 →
+              {{ t('plans.card.openMatrix') }}
             </RouterLink>
             <NButton
               v-if="auth.isCurrentOrgAdmin"
@@ -228,59 +246,69 @@ function confirmDelete(plan: PlanSummary) {
               type="error"
               @click="confirmDelete(p)"
             >
-              删除
+              {{ t('plans.card.delete') }}
             </NButton>
           </div>
         </div>
       </div>
     </div>
 
-    <NModal v-model:show="showCreate" preset="card" title="新建计划" class="max-w-lg">
+    <NModal
+      v-model:show="showCreate"
+      preset="card"
+      :title="t('plans.create.title')"
+      class="max-w-lg"
+    >
       <NForm @submit.prevent="handleCreate">
-        <NFormItem label="计划名称">
-          <NInput v-model:value="form.title" placeholder="例如 2026 春季算法基础训练" />
+        <NFormItem :label="t('plans.create.nameLabel')">
+          <NInput v-model:value="form.title" :placeholder="t('plans.create.namePlaceholder')" />
         </NFormItem>
-        <NFormItem label="说明（选填）">
+        <NFormItem :label="t('plans.create.descriptionLabel')">
           <NInput v-model:value="form.description" type="textarea" :rows="2" />
         </NFormItem>
-        <NFormItem label="绑定题单（可多选）">
+        <NFormItem :label="t('plans.create.listsLabel')">
           <NSelect
             v-model:value="form.list_ids"
             multiple
             filterable
-            placeholder="选择至少一个题单"
+            :placeholder="t('plans.create.listsPlaceholder')"
             :options="
               availableLists.map((l) => ({
-                label: `${l.title} (${l.item_count}题${l.org_id === null ? ' · 全局' : ''})`,
+                label: `${t('plans.create.listOption', {
+                  title: l.title,
+                  count: l.item_count,
+                })}${l.org_id === null ? t('plans.create.listGlobalSuffix') : ''}`,
                 value: l.id,
               }))
             "
           />
         </NFormItem>
-        <NFormItem label="参与成员（留空 = 动态包含本组织全部成员）">
+        <NFormItem :label="t('plans.create.membersLabel')">
           <NSelect
             v-model:value="form.user_ids"
             multiple
             filterable
             max-tag-count="responsive"
-            placeholder="留空表示自动包含组织所有成员（含后续新加入）"
+            :placeholder="t('plans.create.membersPlaceholder')"
             :options="availableMembers"
           />
         </NFormItem>
         <div class="grid grid-cols-2 gap-3">
-          <NFormItem label="开始时间（选填）">
+          <NFormItem :label="t('plans.create.startLabel')">
             <NDatePicker v-model:value="form.start_ts" type="datetime" clearable class="w-full" />
           </NFormItem>
-          <NFormItem label="截止时间（选填，区分补题）">
+          <NFormItem :label="t('plans.create.endLabel')">
             <NDatePicker v-model:value="form.end_ts" type="datetime" clearable class="w-full" />
           </NFormItem>
         </div>
-        <NFormItem label="对普通成员隐藏其他人的进度行">
+        <NFormItem :label="t('plans.create.hideOthersLabel')">
           <NSwitch v-model:value="form.hide_others_progress" />
         </NFormItem>
         <div class="flex justify-end gap-2">
-          <NButton @click="showCreate = false">取消</NButton>
-          <NButton type="primary" :loading="creating" attr-type="submit">创建计划</NButton>
+          <NButton @click="showCreate = false">{{ t('plans.cancel') }}</NButton>
+          <NButton type="primary" :loading="creating" attr-type="submit">
+            {{ t('plans.create.submit') }}
+          </NButton>
         </div>
       </NForm>
     </NModal>

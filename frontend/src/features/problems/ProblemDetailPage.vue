@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { NButton, NIcon, NSelect, NTag, useMessage } from 'naive-ui'
 import { Copy, ExternalLink, RefreshCw, Send } from 'lucide-vue-next'
 import CodeEditor from '@/components/ui/CodeEditor.vue'
 import StatementHtml from '@/components/ui/StatementHtml.vue'
-import { api, ApiError } from '@/api/client'
+import { api, ApiError, apiErrorText } from '@/api/client'
 import type { LanguageOption, ProblemDetail, SubmissionItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
@@ -13,6 +14,7 @@ import { normalizeLanguage } from '@/utils/language'
 
 const route = useRoute()
 const router = useRouter()
+const { t, d } = useI18n()
 const auth = useAuthStore()
 const theme = useThemeStore()
 const message = useMessage()
@@ -85,7 +87,7 @@ async function loadAll() {
       selectedLang.value = langs[0].id
     }
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载题目失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('problems.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -97,9 +99,9 @@ async function handleRefreshStatement() {
     problem.value = await api.post<ProblemDetail>(
       `/problems/${problemId.value}/refresh-statement`,
     )
-    message.success('已刷新题面缓存')
+    message.success(t('problems.message.refreshDone'))
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '刷新题面失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('problems.message.refreshFailed'))
   } finally {
     refreshing.value = false
   }
@@ -107,7 +109,7 @@ async function handleRefreshStatement() {
 
 async function handleSubmit() {
   if (!problem.value || !selectedLang.value || !code.value.trim()) {
-    message.warning('请选择语言并输入代码')
+    message.warning(t('problems.message.codeRequired'))
     return
   }
   localStorage.setItem(`sbs_lang_${problem.value.platform}`, selectedLang.value)
@@ -150,7 +152,7 @@ async function handleSubmit() {
       closeSse()
     }
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '提交失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('problems.message.submitFailed'))
   } finally {
     submitting.value = false
   }
@@ -163,12 +165,12 @@ async function handleSyncRemote() {
     const res = await api.post<{ synced_submissions: number }>(
       `/remote/bindings/${problem.value.platform}/sync`,
     )
-    message.success(`同步完成，更新 ${res.synced_submissions} 条记录`)
+    message.success(t('problems.message.syncDone', { count: res.synced_submissions }))
     submissions.value = await api.get<SubmissionItem[]>(
       `/submissions?problem_id=${problemId.value}&limit=20`,
     )
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '同步失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('problems.message.syncFailed'))
   } finally {
     syncingRemote.value = false
   }
@@ -176,7 +178,7 @@ async function handleSyncRemote() {
 
 async function copyText(text: string) {
   await navigator.clipboard.writeText(text)
-  message.success('已复制')
+  message.success(t('problems.message.copied'))
 }
 
 onMounted(loadAll)
@@ -202,15 +204,19 @@ onBeforeUnmount(closeSse)
             {{ problem?.remote_problem_key.replace(/^practice:/, '') }}
           </span>
           <h1 class="truncate text-base font-semibold text-[var(--foreground)]">
-            {{ problem?.title || '加载中...' }}
+            {{ problem?.title || t('problems.loadMore') }}
           </h1>
         </div>
         <div
           v-if="problem?.time_limit_ms || problem?.memory_limit_kb"
           class="mt-0.5 flex gap-3 text-xs tabular-nums text-[var(--muted-foreground)]"
         >
-          <span v-if="problem.time_limit_ms">时间限制 {{ problem.time_limit_ms }} ms</span>
-          <span v-if="problem.memory_limit_kb">内存限制 {{ problem.memory_limit_kb }} KB</span>
+          <span v-if="problem.time_limit_ms">
+            {{ t('problems.timeLimit', { ms: problem.time_limit_ms }) }}
+          </span>
+          <span v-if="problem.memory_limit_kb">
+            {{ t('problems.memoryLimit', { kb: problem.memory_limit_kb }) }}
+          </span>
         </div>
       </div>
 
@@ -223,7 +229,7 @@ onBeforeUnmount(closeSse)
           @click="handleRefreshStatement"
         >
           <template #icon><NIcon :size="14"><RefreshCw /></NIcon></template>
-          刷新题面
+          {{ t('problems.action.refreshStatement') }}
         </NButton>
         <a
           v-if="problem?.source_url"
@@ -232,7 +238,7 @@ onBeforeUnmount(closeSse)
           rel="noopener noreferrer"
           class="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--accent)]"
         >
-          <span>原题链接</span>
+          <span>{{ t('problems.action.sourceLink') }}</span>
           <NIcon :size="12"><ExternalLink /></NIcon>
         </a>
       </div>
@@ -243,34 +249,34 @@ onBeforeUnmount(closeSse)
       <!-- Left: Problem Statement -->
       <section class="min-h-0 flex-1 overflow-y-auto border-b border-[var(--border)] px-6 py-5 lg:w-[55%] lg:border-b-0 lg:border-r">
         <div v-if="loading" class="py-12 text-center text-xs text-[var(--muted-foreground)]">
-          正在加载与抓取题面...
+          {{ t('problems.loading') }}
         </div>
 
         <template v-else-if="problem?.statement && problem.statement_status === 'ready'">
           <div v-if="problem.statement.description_html" class="mb-5">
             <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-              题目描述
+              {{ t('problems.statement.description') }}
             </h2>
             <StatementHtml :html="problem.statement.description_html" />
           </div>
 
           <div v-if="problem.statement.input_html" class="mb-5">
             <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-              输入格式
+              {{ t('problems.statement.input') }}
             </h2>
             <StatementHtml :html="problem.statement.input_html" />
           </div>
 
           <div v-if="problem.statement.output_html" class="mb-5">
             <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-              输出格式
+              {{ t('problems.statement.output') }}
             </h2>
             <StatementHtml :html="problem.statement.output_html" />
           </div>
 
           <div v-if="problem.statement.samples.length > 0" class="mb-5 space-y-3">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-              样例
+              {{ t('problems.statement.samples') }}
             </h2>
             <div
               v-for="(s, idx) in problem.statement.samples"
@@ -279,7 +285,7 @@ onBeforeUnmount(closeSse)
             >
               <div class="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--sidebar)]">
                 <div class="flex items-center justify-between border-b border-[var(--border)] px-3 py-1.5 text-[11px] text-[var(--muted-foreground)]">
-                  <span>输入 #{{ idx + 1 }}</span>
+                  <span>{{ t('problems.statement.sampleInput', { n: idx + 1 }) }}</span>
                   <button type="button" class="hover:text-[var(--foreground)]" @click="copyText(s.input)">
                     <NIcon :size="12"><Copy /></NIcon>
                   </button>
@@ -288,7 +294,7 @@ onBeforeUnmount(closeSse)
               </div>
               <div class="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--sidebar)]">
                 <div class="flex items-center justify-between border-b border-[var(--border)] px-3 py-1.5 text-[11px] text-[var(--muted-foreground)]">
-                  <span>输出 #{{ idx + 1 }}</span>
+                  <span>{{ t('problems.statement.sampleOutput', { n: idx + 1 }) }}</span>
                   <button type="button" class="hover:text-[var(--foreground)]" @click="copyText(s.output)">
                     <NIcon :size="12"><Copy /></NIcon>
                   </button>
@@ -300,7 +306,7 @@ onBeforeUnmount(closeSse)
 
           <div v-if="problem.statement.hint_html" class="mb-4">
             <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-              提示
+              {{ t('problems.statement.hint') }}
             </h2>
             <StatementHtml :html="problem.statement.hint_html" />
           </div>
@@ -310,9 +316,11 @@ onBeforeUnmount(closeSse)
           v-else
           class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--sidebar)] p-5 text-xs text-[var(--muted-foreground)]"
         >
-          <p class="font-medium text-[var(--foreground)]">未能自动抓取该题的站内题面</p>
+          <p class="font-medium text-[var(--foreground)]">
+            {{ t('problems.statement.unavailable') }}
+          </p>
           <p v-if="problem?.statement_error" class="mt-1">{{ problem.statement_error }}</p>
-          <p class="mt-1">你可以直接点击右上角「原题链接」前往原 OJ 阅读题面，随后回到本站提交或同步结果。</p>
+          <p class="mt-1">{{ t('problems.statement.unavailableHint') }}</p>
         </div>
       </section>
 
@@ -327,7 +335,7 @@ onBeforeUnmount(closeSse)
               v-model:value="selectedLang"
               size="small"
               :consistent-menu-width="false"
-              placeholder="选择语言"
+              :placeholder="t('problems.editor.languagePlaceholder')"
               class="w-48"
               :options="languages.map((l) => ({ label: l.name, value: l.id }))"
             />
@@ -339,7 +347,7 @@ onBeforeUnmount(closeSse)
                 secondary
                 @click="router.push('/bindings')"
               >
-                先绑定 {{ problem.source_label }}
+                {{ t('problems.action.bindFirst', { platform: problem.source_label }) }}
               </NButton>
               <NButton
                 type="primary"
@@ -349,7 +357,7 @@ onBeforeUnmount(closeSse)
                 @click="handleSubmit"
               >
                 <template #icon><NIcon :size="14"><Send /></NIcon></template>
-                提交代码
+                {{ t('problems.action.submit') }}
               </NButton>
             </div>
           </div>
@@ -401,10 +409,10 @@ onBeforeUnmount(closeSse)
           class="border-b border-[var(--border)] bg-[var(--sidebar)] p-5"
         >
           <p class="text-sm font-medium text-[var(--foreground)]">
-            {{ problem.source_label }} 需在原站提交
+            {{ t('problems.trackOnly.title', { platform: problem.source_label }) }}
           </p>
           <p class="mt-1 text-xs text-[var(--muted-foreground)]">
-            在原 OJ 提交通过后，点击「同步提交记录」或等待定时同步，进度将自动计入计划大表格。
+            {{ t('problems.trackOnly.description') }}
           </p>
           <div class="mt-3 flex items-center gap-2">
             <a
@@ -413,10 +421,10 @@ onBeforeUnmount(closeSse)
               rel="noopener noreferrer"
               class="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--primary)] px-3 py-1.5 text-xs font-medium text-[var(--primary-foreground)]"
             >
-              前往 {{ problem.source_label }} 提交
+              {{ t('problems.action.goSubmit', { platform: problem.source_label }) }}
             </a>
             <NButton size="small" :loading="syncingRemote" @click="handleSyncRemote">
-              同步提交记录
+              {{ t('problems.action.syncSubmissions') }}
             </NButton>
           </div>
         </div>
@@ -424,10 +432,10 @@ onBeforeUnmount(closeSse)
         <!-- My Recent Submissions -->
         <div class="h-48 shrink-0 overflow-y-auto px-4 py-3">
           <div class="mb-2 text-xs font-medium text-[var(--muted-foreground)]">
-            我的提交记录（{{ submissions.length }}）
+            {{ t('problems.submissions.title', { count: submissions.length }) }}
           </div>
           <div v-if="submissions.length === 0" class="py-4 text-center text-xs text-[var(--muted-foreground)]">
-            暂无提交记录
+            {{ t('problems.submissions.empty') }}
           </div>
           <div v-else class="space-y-1.5">
             <div
@@ -454,7 +462,7 @@ onBeforeUnmount(closeSse)
               </div>
               <div class="flex items-center gap-3 tabular-nums text-[11px] text-[var(--muted-foreground)]">
                 <span v-if="sub.time_ms !== null">{{ sub.time_ms }} ms</span>
-                <span>{{ new Date(sub.submitted_at).toLocaleString() }}</span>
+                <span>{{ d(new Date(sub.submitted_at), 'datetime') }}</span>
               </div>
             </div>
           </div>

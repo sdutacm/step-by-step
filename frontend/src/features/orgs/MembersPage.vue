@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   NButton,
   NCheckbox,
@@ -14,13 +15,14 @@ import {
 } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import { api, ApiError } from '@/api/client'
+import { api, ApiError, apiErrorText } from '@/api/client'
 import type { ImportCommitResult, ImportPreview, OrgMember, OrgMemberList } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const message = useMessage()
 const dialog = useDialog()
+const { t } = useI18n()
 
 const members = ref<OrgMember[]>([])
 const total = ref(0)
@@ -60,7 +62,7 @@ async function loadMembers() {
     members.value = res.items
     total.value = res.total
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载成员失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('members.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -73,26 +75,26 @@ async function updateMember(m: OrgMember, patch: Record<string, unknown>) {
   try {
     await api.patch(`/orgs/${orgId.value}/members/${m.user_id}`, patch)
     await loadMembers()
-    message.success('已更新')
+    message.success(t('members.updated'))
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '更新失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('members.updateFailed'))
   }
 }
 
 function confirmRemove(m: OrgMember) {
   dialog.error({
-    title: `移除成员「${m.display_name || m.sdut_username}」？`,
-    content: '该成员将被移出当前组织及其下的所有训练计划，已有提交记录不受影响。',
-    positiveText: '移除成员',
-    negativeText: '取消',
+    title: t('members.remove.title', { name: m.display_name || m.sdut_username }),
+    content: t('members.remove.content'),
+    positiveText: t('members.remove.confirm'),
+    negativeText: t('common.action.cancel'),
     onPositiveClick: async () => {
       if (!orgId.value) return
       try {
         await api.delete(`/orgs/${orgId.value}/members/${m.user_id}`)
         await loadMembers()
-        message.success('已移除成员')
+        message.success(t('members.removed'))
       } catch (err) {
-        message.error(err instanceof ApiError ? err.message : '移除失败')
+        message.error(err instanceof ApiError ? apiErrorText(err) : t('members.removeFailed'))
       }
     },
   })
@@ -105,7 +107,7 @@ function openAddMemberModal() {
 
 async function handleAddMember() {
   if (!orgId.value || !addForm.value.sdut_username.trim()) {
-    message.warning('请输入 SDUTOJ 用户名')
+    message.warning(t('members.addWarning'))
     return
   }
   addingMember.value = true
@@ -118,9 +120,9 @@ async function handleAddMember() {
     })
     showAddMember.value = false
     await loadMembers()
-    message.success('成员已添加')
+    message.success(t('members.added'))
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '添加失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('members.addFailed'))
   } finally {
     addingMember.value = false
   }
@@ -135,7 +137,7 @@ function openImportModal() {
 }
 
 function downloadTemplate() {
-  const csv = '\ufeffsdut_username,姓名,学号\n20260001,张三,20260001\n'
+  const csv = t('members.importModal.template')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -159,7 +161,7 @@ async function handleFileSelect(ev: Event) {
     )
     importStep.value = 2
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '解析文件失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('members.importModal.parseFailed'))
   } finally {
     uploading.value = false
     input.value = ''
@@ -180,7 +182,7 @@ async function handleCommitImport() {
     importStep.value = 3
     await loadMembers()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '导入失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('members.importModal.commitFailed'))
   } finally {
     committing.value = false
   }
@@ -189,12 +191,12 @@ async function handleCommitImport() {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader title="成员" :subtitle="`共 ${total} 人`">
+    <PageHeader :title="t('members.title')" :subtitle="t('members.total', { n: total })">
       <template #actions>
         <NInput
           v-model:value="search"
           size="small"
-          placeholder="搜索姓名 / 学号 / 用户名"
+          :placeholder="t('members.searchPlaceholder')"
           clearable
           class="w-52"
           @keyup.enter="loadMembers"
@@ -205,26 +207,30 @@ async function handleCommitImport() {
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="全部状态"
+          :placeholder="t('members.statusAll')"
           class="w-28"
           :options="[
-            { label: '正式成员', value: 'active' },
-            { label: '待审批', value: 'pending' },
+            { label: t('members.status.active'), value: 'active' },
+            { label: t('members.status.pending'), value: 'pending' },
           ]"
         />
-        <NButton size="small" @click="openImportModal">批量导入</NButton>
-        <NButton type="primary" size="small" @click="openAddMemberModal">添加成员</NButton>
+        <NButton size="small" @click="openImportModal">{{ t('members.import') }}</NButton>
+        <NButton type="primary" size="small" @click="openAddMemberModal">
+          {{ t('members.add') }}
+        </NButton>
       </template>
     </PageHeader>
 
     <div class="flex-1 overflow-y-auto px-6 py-4">
       <EmptyState
         v-if="!loading && members.length === 0"
-        title="暂无成员"
-        description="你可以批量导入 SDUTOJ 用户名，或创建邀请码让成员自行加入。"
+        :title="t('members.empty.title')"
+        :description="t('members.empty.description')"
       >
         <template #action>
-          <NButton type="primary" size="small" @click="openImportModal">批量导入</NButton>
+          <NButton type="primary" size="small" @click="openImportModal">
+            {{ t('members.import') }}
+          </NButton>
         </template>
       </EmptyState>
 
@@ -235,11 +241,11 @@ async function handleCommitImport() {
         <table class="w-full border-collapse text-left text-[13px]">
           <thead>
             <tr class="border-b border-[var(--border)] bg-[var(--sidebar)] text-xs text-[var(--muted-foreground)]">
-              <th class="px-4 py-2 font-medium">姓名 / 学号</th>
+              <th class="px-4 py-2 font-medium">{{ t('members.table.name') }}</th>
               <th class="px-4 py-2 font-medium">SDUTOJ</th>
-              <th class="px-4 py-2 font-medium">账号状态</th>
-              <th class="px-4 py-2 font-medium">已绑平台</th>
-              <th class="px-4 py-2 font-medium">角色</th>
+              <th class="px-4 py-2 font-medium">{{ t('members.table.accountStatus') }}</th>
+              <th class="px-4 py-2 font-medium">{{ t('members.table.platforms') }}</th>
+              <th class="px-4 py-2 font-medium">{{ t('members.table.role') }}</th>
               <th class="px-4 py-2 text-right font-medium"></th>
             </tr>
           </thead>
@@ -264,9 +270,15 @@ async function handleCommitImport() {
                 {{ m.sdut_username }}
               </td>
               <td class="px-4 py-2">
-                <NTag v-if="m.status === 'pending'" size="tiny" type="warning">待审批</NTag>
-                <NTag v-else-if="m.user_status === 'placeholder'" size="tiny">未登录占位</NTag>
-                <span v-else class="text-xs text-[var(--muted-foreground)]">已激活</span>
+                <NTag v-if="m.status === 'pending'" size="tiny" type="warning">
+                  {{ t('members.status.pending') }}
+                </NTag>
+                <NTag v-else-if="m.user_status === 'placeholder'" size="tiny">
+                  {{ t('members.accountStatus.placeholder') }}
+                </NTag>
+                <span v-else class="text-xs text-[var(--muted-foreground)]">
+                  {{ t('members.accountStatus.active') }}
+                </span>
               </td>
               <td class="px-4 py-2">
                 <div class="flex flex-wrap gap-1">
@@ -276,7 +288,7 @@ async function handleCommitImport() {
                     size="tiny"
                     :type="b.is_valid ? 'default' : 'warning'"
                   >
-                    {{ b.platform }}: {{ b.handle || '已绑' }}
+                    {{ b.platform }}: {{ b.handle || t('members.binding.bound') }}
                   </NTag>
                   <span v-if="m.bindings.length === 0" class="text-xs text-[var(--muted-foreground)]">
                     —
@@ -284,8 +296,12 @@ async function handleCommitImport() {
                 </div>
               </td>
               <td class="px-4 py-2">
-                <NTag v-if="m.role === 'org_admin'" size="tiny" type="info">管理员</NTag>
-                <span v-else class="text-xs text-[var(--muted-foreground)]">成员</span>
+                <NTag v-if="m.role === 'org_admin'" size="tiny" type="info">
+                  {{ t('members.role.admin') }}
+                </NTag>
+                <span v-else class="text-xs text-[var(--muted-foreground)]">
+                  {{ t('members.role.member') }}
+                </span>
               </td>
               <td class="px-4 py-2 text-right">
                 <div class="flex justify-end gap-1">
@@ -295,7 +311,7 @@ async function handleCommitImport() {
                       type="primary"
                       @click="updateMember(m, { status: 'active' })"
                     >
-                      通过
+                      {{ t('members.action.approve') }}
                     </NButton>
                     <NButton
                       size="tiny"
@@ -303,7 +319,7 @@ async function handleCommitImport() {
                       type="error"
                       @click="updateMember(m, { status: 'rejected' })"
                     >
-                      拒绝
+                      {{ t('members.action.reject') }}
                     </NButton>
                   </template>
                   <template v-else>
@@ -316,10 +332,14 @@ async function handleCommitImport() {
                         })
                       "
                     >
-                      {{ m.role === 'org_admin' ? '取消管理员' : '设为管理员' }}
+                      {{
+                        m.role === 'org_admin'
+                          ? t('members.action.revokeAdmin')
+                          : t('members.action.makeAdmin')
+                      }}
                     </NButton>
                     <NButton size="tiny" quaternary type="error" @click="confirmRemove(m)">
-                      移除
+                      {{ t('common.action.remove') }}
                     </NButton>
                   </template>
                 </div>
@@ -331,49 +351,75 @@ async function handleCommitImport() {
     </div>
 
     <!-- Add Single Member / Assign OrgAdmin Modal -->
-    <NModal v-model:show="showAddMember" preset="card" title="添加成员 / 指定管理员" class="max-w-md">
+    <NModal
+      v-model:show="showAddMember"
+      preset="card"
+      :title="t('members.addModal.title')"
+      class="max-w-md"
+    >
       <NForm @submit.prevent="handleAddMember">
-        <NFormItem label="SDUTOJ 用户名">
+        <NFormItem :label="t('members.addModal.usernameLabel')">
           <NInput
             v-model:value="addForm.sdut_username"
-            placeholder="未登录过本站的用户将自动创建占位账号"
+            :placeholder="t('members.addModal.usernamePlaceholder')"
           />
         </NFormItem>
-        <NFormItem label="组织内角色">
+        <NFormItem :label="t('members.addModal.roleLabel')">
           <NSelect
             v-model:value="addForm.role"
             :options="[
-              { label: '组织管理员', value: 'org_admin' },
-              { label: '普通成员', value: 'member' },
+              { label: t('members.addModal.roleAdmin'), value: 'org_admin' },
+              { label: t('members.addModal.roleMember'), value: 'member' },
             ]"
           />
         </NFormItem>
         <div class="grid grid-cols-2 gap-3">
-          <NFormItem label="姓名（选填）">
-            <NInput v-model:value="addForm.display_name" placeholder="备注名" />
+          <NFormItem :label="t('members.addModal.displayNameLabel')">
+            <NInput
+              v-model:value="addForm.display_name"
+              :placeholder="t('members.addModal.displayNamePlaceholder')"
+            />
           </NFormItem>
-          <NFormItem label="学号（选填）">
-            <NInput v-model:value="addForm.student_id" placeholder="学号 / 编号" />
+          <NFormItem :label="t('members.addModal.studentIdLabel')">
+            <NInput
+              v-model:value="addForm.student_id"
+              :placeholder="t('members.addModal.studentIdPlaceholder')"
+            />
           </NFormItem>
         </div>
         <div class="flex justify-end gap-2">
-          <NButton @click="showAddMember = false">取消</NButton>
-          <NButton type="primary" :loading="addingMember" attr-type="submit">添加</NButton>
+          <NButton @click="showAddMember = false">{{ t('common.action.cancel') }}</NButton>
+          <NButton type="primary" :loading="addingMember" attr-type="submit">
+            {{ t('members.addModal.submit') }}
+          </NButton>
         </div>
       </NForm>
     </NModal>
 
     <!-- 3-Step Batch Import Modal -->
-    <NModal v-model:show="showImport" preset="card" title="批量导入成员" class="max-w-xl">
+    <NModal
+      v-model:show="showImport"
+      preset="card"
+      :title="t('members.importModal.title')"
+      class="max-w-xl"
+    >
       <div v-if="importStep === 1" class="space-y-4">
         <p class="text-xs text-[var(--muted-foreground)]">
-          上传 CSV 或 Excel（.xlsx）文件，包含列：<code>sdut_username</code>（必填）、<code>姓名</code>（选填）、<code>学号</code>（选填）。新用户将创建占位账号，首次用 SDUTOJ 账密登录即自动激活。
+          <i18n-t keypath="members.importModal.desc" tag="span">
+            <template #username><code>sdut_username</code></template>
+            <template #name><code>{{ t('members.importModal.colName') }}</code></template>
+            <template #studentId>
+              <code>{{ t('members.importModal.colStudentId') }}</code>
+            </template>
+          </i18n-t>
         </p>
         <div class="flex items-center gap-3">
           <label
             class="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--primary)] px-3 py-1.5 text-xs font-medium text-[var(--primary-foreground)]"
           >
-            <span>{{ uploading ? '解析中...' : '选择文件 (.csv / .xlsx)' }}</span>
+            <span>
+              {{ uploading ? t('members.importModal.parsing') : t('members.importModal.chooseFile') }}
+            </span>
             <input
               type="file"
               accept=".csv,.xlsx"
@@ -382,7 +428,9 @@ async function handleCommitImport() {
               @change="handleFileSelect"
             />
           </label>
-          <NButton size="small" quaternary @click="downloadTemplate">下载 CSV 模板</NButton>
+          <NButton size="small" quaternary @click="downloadTemplate">
+            {{ t('members.importModal.downloadTemplate') }}
+          </NButton>
         </div>
       </div>
 
@@ -390,46 +438,72 @@ async function handleCommitImport() {
         <div class="grid grid-cols-3 gap-3 text-center">
           <div class="rounded-[var(--radius-sm)] border border-[var(--border)] p-3">
             <div class="text-lg font-semibold tabular-nums">{{ preview.to_create.length }}</div>
-            <div class="text-xs text-[var(--muted-foreground)]">新建占位账号</div>
+            <div class="text-xs text-[var(--muted-foreground)]">
+              {{ t('members.importModal.toCreate') }}
+            </div>
           </div>
           <div class="rounded-[var(--radius-sm)] border border-[var(--border)] p-3">
             <div class="text-lg font-semibold tabular-nums">{{ preview.to_link.length }}</div>
-            <div class="text-xs text-[var(--muted-foreground)]">关联已有账号</div>
+            <div class="text-xs text-[var(--muted-foreground)]">
+              {{ t('members.importModal.toLink') }}
+            </div>
           </div>
           <div class="rounded-[var(--radius-sm)] border border-[var(--border)] p-3">
             <div class="text-lg font-semibold tabular-nums">{{ preview.skipped.length }}</div>
-            <div class="text-xs text-[var(--muted-foreground)]">跳过 / 错误行</div>
+            <div class="text-xs text-[var(--muted-foreground)]">
+              {{ t('members.importModal.skipped') }}
+            </div>
           </div>
         </div>
 
         <NCheckbox v-if="preview.to_link.length > 0" v-model:checked="includeExisting">
-          将 {{ preview.to_link.length }} 个系统已有账号直接关联到当前组织
+          {{ t('members.importModal.linkExisting', { count: preview.to_link.length }) }}
         </NCheckbox>
 
         <div
           v-if="preview.skipped.length > 0"
           class="max-h-36 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border)] p-2.5 text-xs"
         >
-          <div class="mb-1 font-medium text-[var(--muted-foreground)]">跳过明细</div>
+          <div class="mb-1 font-medium text-[var(--muted-foreground)]">
+            {{ t('members.importModal.skippedTitle') }}
+          </div>
           <div v-for="s in preview.skipped" :key="s.row_number" class="py-0.5 text-[var(--muted-foreground)]">
-            第 {{ s.row_number }} 行（{{ s.sdut_username || '空' }}）：{{ s.reason }}
+            {{
+              t('members.importModal.skippedRow', {
+                row: s.row_number,
+                username: s.sdut_username || t('members.importModal.emptyUsername'),
+                reason: s.reason,
+              })
+            }}
           </div>
         </div>
 
         <div class="flex justify-end gap-2">
-          <NButton @click="importStep = 1">重新选择</NButton>
+          <NButton @click="importStep = 1">{{ t('members.importModal.reselect') }}</NButton>
           <NButton type="primary" :loading="committing" @click="handleCommitImport">
-            确认导入
+            {{ t('members.importModal.confirm') }}
           </NButton>
         </div>
       </div>
 
       <div v-else-if="importStep === 3 && commitResult" class="space-y-4">
         <p class="text-sm text-[var(--foreground)]">
-          导入完成：新建占位账号 <strong class="tabular-nums">{{ commitResult.created_count }}</strong> 人，关联已有账号 <strong class="tabular-nums">{{ commitResult.linked_count }}</strong> 人，跳过 <strong class="tabular-nums">{{ commitResult.skipped_count }}</strong> 行。
+          <i18n-t keypath="members.importModal.done" tag="span">
+            <template #created>
+              <strong class="tabular-nums">{{ commitResult.created_count }}</strong>
+            </template>
+            <template #linked>
+              <strong class="tabular-nums">{{ commitResult.linked_count }}</strong>
+            </template>
+            <template #skipped>
+              <strong class="tabular-nums">{{ commitResult.skipped_count }}</strong>
+            </template>
+          </i18n-t>
         </p>
         <div class="flex justify-end">
-          <NButton type="primary" @click="showImport = false">完成</NButton>
+          <NButton type="primary" @click="showImport = false">
+            {{ t('members.importModal.finish') }}
+          </NButton>
         </div>
       </div>
     </NModal>

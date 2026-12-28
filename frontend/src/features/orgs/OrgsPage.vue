@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import {
   NButton,
   NForm,
@@ -14,7 +15,7 @@ import {
 } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import { api, ApiError } from '@/api/client'
+import { api, ApiError, apiErrorText } from '@/api/client'
 import type { OrgItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 
@@ -22,6 +23,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const message = useMessage()
 const dialog = useDialog()
+const { t } = useI18n()
 
 const orgs = ref<OrgItem[]>([])
 const loading = ref(false)
@@ -34,7 +36,7 @@ async function loadOrgs() {
   try {
     orgs.value = await api.get<OrgItem[]>('/orgs')
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载组织失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('orgs.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -42,7 +44,7 @@ async function loadOrgs() {
 
 async function handleCreate() {
   if (!form.value.slug.trim() || !form.value.name.trim()) {
-    message.warning('请填写组织标识与名称')
+    message.warning(t('orgs.createWarning'))
     return
   }
   creating.value = true
@@ -56,9 +58,9 @@ async function handleCreate() {
     form.value = { slug: '', name: '', description: '' }
     await loadOrgs()
     await auth.fetchMe()
-    message.success('组织已创建')
+    message.success(t('orgs.created'))
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '创建失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('orgs.createFailed'))
   } finally {
     creating.value = false
   }
@@ -68,26 +70,26 @@ async function toggleActive(org: OrgItem, val: boolean) {
   try {
     await api.patch(`/orgs/${org.id}`, { is_active: val })
     org.is_active = val
-    message.success(val ? '组织已启用' : '组织已停用')
+    message.success(val ? t('orgs.enabled') : t('orgs.disabled'))
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '操作失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('common.state.operationFailed'))
   }
 }
 
 function confirmDelete(org: OrgItem) {
   dialog.error({
-    title: `删除「${org.name}」？`,
-    content: '将永久删除该组织及其成员关系、邀请码与计划配置，无法恢复。',
-    positiveText: '删除组织',
-    negativeText: '取消',
+    title: t('orgs.delete.title', { name: org.name }),
+    content: t('orgs.delete.content'),
+    positiveText: t('orgs.delete.confirm'),
+    negativeText: t('common.action.cancel'),
     onPositiveClick: async () => {
       try {
         await api.delete(`/orgs/${org.id}`)
         await loadOrgs()
         await auth.fetchMe()
-        message.success('组织已删除')
+        message.success(t('orgs.deleted'))
       } catch (err) {
-        message.error(err instanceof ApiError ? err.message : '删除失败')
+        message.error(err instanceof ApiError ? apiErrorText(err) : t('orgs.deleteFailed'))
       }
     },
   })
@@ -103,20 +105,24 @@ onMounted(loadOrgs)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader title="组织" subtitle="超级管理员全局组织管理">
+    <PageHeader :title="t('orgs.title')" :subtitle="t('orgs.subtitle')">
       <template #actions>
-        <NButton type="primary" size="small" @click="showCreate = true">新建组织</NButton>
+        <NButton type="primary" size="small" @click="showCreate = true">
+          {{ t('orgs.create') }}
+        </NButton>
       </template>
     </PageHeader>
 
     <div class="flex-1 overflow-y-auto px-6 py-4">
       <EmptyState
         v-if="!loading && orgs.length === 0"
-        title="暂无组织"
-        description="创建第一个组织以管理成员与训练计划。"
+        :title="t('orgs.empty.title')"
+        :description="t('orgs.empty.description')"
       >
         <template #action>
-          <NButton type="primary" size="small" @click="showCreate = true">新建组织</NButton>
+          <NButton type="primary" size="small" @click="showCreate = true">
+            {{ t('orgs.create') }}
+          </NButton>
         </template>
       </EmptyState>
 
@@ -127,11 +133,11 @@ onMounted(loadOrgs)
         <table class="w-full border-collapse text-left text-[13px]">
           <thead>
             <tr class="border-b border-[var(--border)] bg-[var(--sidebar)] text-xs text-[var(--muted-foreground)]">
-              <th class="px-4 py-2.5 font-medium">组织名称</th>
-              <th class="px-4 py-2.5 font-medium">标识</th>
-              <th class="px-4 py-2.5 text-right font-medium">成员</th>
-              <th class="px-4 py-2.5 text-right font-medium">计划</th>
-              <th class="px-4 py-2.5 font-medium">状态</th>
+              <th class="px-4 py-2.5 font-medium">{{ t('orgs.table.name') }}</th>
+              <th class="px-4 py-2.5 font-medium">{{ t('orgs.table.slug') }}</th>
+              <th class="px-4 py-2.5 text-right font-medium">{{ t('orgs.table.members') }}</th>
+              <th class="px-4 py-2.5 text-right font-medium">{{ t('orgs.table.plans') }}</th>
+              <th class="px-4 py-2.5 font-medium">{{ t('orgs.table.status') }}</th>
               <th class="px-4 py-2.5 text-right font-medium"></th>
             </tr>
           </thead>
@@ -158,15 +164,17 @@ onMounted(loadOrgs)
                   size="small"
                   @update:value="(v) => toggleActive(org, v)"
                 />
-                <NTag v-if="!org.is_active" size="tiny" class="ml-2">已停用</NTag>
+                <NTag v-if="!org.is_active" size="tiny" class="ml-2">
+                  {{ t('orgs.statusInactive') }}
+                </NTag>
               </td>
               <td class="px-4 py-2.5 text-right">
                 <div class="flex justify-end gap-1">
                   <NButton size="tiny" quaternary @click="openOrgMembers(org)">
-                    管理成员
+                    {{ t('orgs.manageMembers') }}
                   </NButton>
                   <NButton size="tiny" quaternary type="error" @click="confirmDelete(org)">
-                    删除
+                    {{ t('common.action.delete') }}
                   </NButton>
                 </div>
               </td>
@@ -176,20 +184,22 @@ onMounted(loadOrgs)
       </div>
     </div>
 
-    <NModal v-model:show="showCreate" preset="card" title="新建组织" class="max-w-md">
+    <NModal v-model:show="showCreate" preset="card" :title="t('orgs.create')" class="max-w-md">
       <NForm @submit.prevent="handleCreate">
-        <NFormItem label="组织标识（URL Slug）">
-          <NInput v-model:value="form.slug" placeholder="例如 sdut-2026（仅小写字母、数字、-）" />
+        <NFormItem :label="t('orgs.form.slug')">
+          <NInput v-model:value="form.slug" :placeholder="t('orgs.form.slugPlaceholder')" />
         </NFormItem>
-        <NFormItem label="组织名称">
-          <NInput v-model:value="form.name" placeholder="例如 算法训练组" />
+        <NFormItem :label="t('orgs.form.name')">
+          <NInput v-model:value="form.name" :placeholder="t('orgs.form.namePlaceholder')" />
         </NFormItem>
-        <NFormItem label="简介（选填）">
+        <NFormItem :label="t('orgs.form.description')">
           <NInput v-model:value="form.description" type="textarea" :rows="2" />
         </NFormItem>
         <div class="flex justify-end gap-2">
-          <NButton @click="showCreate = false">取消</NButton>
-          <NButton type="primary" :loading="creating" attr-type="submit">创建组织</NButton>
+          <NButton @click="showCreate = false">{{ t('common.action.cancel') }}</NButton>
+          <NButton type="primary" :loading="creating" attr-type="submit">
+            {{ t('orgs.form.submit') }}
+          </NButton>
         </div>
       </NForm>
     </NModal>

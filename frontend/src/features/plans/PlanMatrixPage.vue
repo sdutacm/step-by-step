@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
   NButton,
@@ -24,7 +25,7 @@ import {
   X,
 } from 'lucide-vue-next'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import { api, ApiError } from '@/api/client'
+import { api, ApiError, apiErrorText } from '@/api/client'
 import type {
   MatrixCell,
   MatrixMemberRow,
@@ -38,6 +39,7 @@ import { normalizeLanguage } from '@/utils/language'
 
 const route = useRoute()
 const router = useRouter()
+const { t, d } = useI18n()
 const auth = useAuthStore()
 const message = useMessage()
 
@@ -106,7 +108,7 @@ const specialtyGroups = computed<SpecialtyGroup[]>(() => {
   const groups: SpecialtyGroup[] = []
   const map = new Map<string, SpecialtyGroup>()
   for (const p of filteredProblems.value) {
-    const label = p.specialty || '未分类'
+    const label = p.specialty || t('matrix.group.uncategorized')
     const key = `${p.list_id}:${label}`
     if (!map.has(key)) {
       const g: SpecialtyGroup = {
@@ -122,7 +124,7 @@ const specialtyGroups = computed<SpecialtyGroup[]>(() => {
     const group = map.get(key)!
     group.problems.push(p)
 
-    const topicLabel = p.topic || '其他'
+    const topicLabel = p.topic || t('matrix.group.otherTopic')
     const lastTopic = group.topicGroups[group.topicGroups.length - 1]
     if (lastTopic && lastTopic.label === topicLabel) {
       lastTopic.problems.push(p)
@@ -192,7 +194,7 @@ async function loadMatrix() {
   try {
     matrix.value = await api.get<PlanMatrix>(`/plans/${planId.value}/matrix`)
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载计划进度失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('matrix.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -204,10 +206,12 @@ async function handleSyncPlan() {
     const res = await api.post<{ synced_users: number; synced_submissions: number }>(
       `/plans/${planId.value}/sync`,
     )
-    message.success(`同步完成：更新 ${res.synced_users} 人、${res.synced_submissions} 条记录`)
+    message.success(
+      t('matrix.syncDone', { users: res.synced_users, records: res.synced_submissions }),
+    )
     await loadMatrix()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '同步失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('matrix.syncFailed'))
   } finally {
     syncing.value = false
   }
@@ -220,13 +224,13 @@ function triggerExport(format: 'csv' | 'xlsx') {
 
 const moreMenuOptions = computed(() => {
   const opts: { label: string; key: string }[] = [
-    { label: '折叠全部章节', key: 'collapse-all' },
-    { label: '展开全部章节', key: 'expand-all' },
+    { label: t('matrix.menu.collapseAll'), key: 'collapse-all' },
+    { label: t('matrix.menu.expandAll'), key: 'expand-all' },
   ]
   if (isAdmin.value) {
     opts.push(
-      { label: '导出 CSV', key: 'export-csv' },
-      { label: '导出 Excel (.xlsx)', key: 'export-xlsx' },
+      { label: t('matrix.menu.exportCsv'), key: 'export-csv' },
+      { label: t('matrix.menu.exportXlsx'), key: 'export-xlsx' },
     )
   }
   return opts
@@ -255,7 +259,9 @@ async function openCellDrawer(member: MatrixMemberRow, problem: MatrixProblemCol
     )
   } catch (err) {
     drawerSubmissions.value = []
-    message.error(err instanceof ApiError ? err.message : '加载提交记录失败')
+    message.error(
+      err instanceof ApiError ? apiErrorText(err) : t('matrix.drawer.loadSubmissionsFailed'),
+    )
   } finally {
     drawerLoading.value = false
   }
@@ -263,7 +269,7 @@ async function openCellDrawer(member: MatrixMemberRow, problem: MatrixProblemCol
 
 async function copyCode(code: string) {
   await navigator.clipboard.writeText(code)
-  message.success('已复制代码')
+  message.success(t('matrix.drawer.codeCopied'))
 }
 
 onMounted(loadMatrix)
@@ -278,19 +284,28 @@ onMounted(loadMatrix)
       <div class="min-w-0">
         <div class="flex items-center gap-2">
           <h1 class="truncate text-base font-semibold text-[var(--foreground)]">
-            {{ matrix?.plan.title || '计划进度' }}
+            {{ matrix?.plan.title || t('matrix.title') }}
           </h1>
           <NTag v-if="matrix?.plan.end_at" size="tiny">
-            截止 {{ new Date(matrix.plan.end_at).toLocaleDateString() }}
+            {{ t('matrix.header.dueDate', { date: d(new Date(matrix.plan.end_at), 'date') }) }}
           </NTag>
           <NTag v-if="matrix?.plan.hide_others_progress" size="tiny" type="warning">
-            仅本人可见他人隐藏
+            {{ t('matrix.header.hiddenProgress') }}
           </NTag>
         </div>
         <p class="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
-          {{ matrix?.plan.total_member_count ?? 0 }} 人 · {{ matrix?.problems.length ?? 0 }} 题
+          {{
+            t('matrix.header.stats', {
+              members: matrix?.plan.total_member_count ?? 0,
+              problems: matrix?.problems.length ?? 0,
+            })
+          }}
           <span v-if="matrix?.plan.last_synced_at">
-            · 上次同步 {{ new Date(matrix.plan.last_synced_at).toLocaleString() }}
+            {{
+              t('matrix.header.lastSync', {
+                time: d(new Date(matrix.plan.last_synced_at), 'datetime'),
+              })
+            }}
           </span>
         </p>
       </div>
@@ -302,7 +317,7 @@ onMounted(loadMatrix)
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="全部题单"
+          :placeholder="t('matrix.toolbar.listPlaceholder')"
           class="w-36"
           :options="listOptions"
         />
@@ -312,7 +327,7 @@ onMounted(loadMatrix)
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="全部章节"
+          :placeholder="t('matrix.toolbar.specialtyPlaceholder')"
           class="w-36"
           :options="specialtyOptions"
         />
@@ -320,7 +335,7 @@ onMounted(loadMatrix)
           v-model:value="memberSearch"
           size="small"
           clearable
-          placeholder="筛选成员"
+          :placeholder="t('matrix.toolbar.memberPlaceholder')"
           class="w-36"
         />
 
@@ -338,7 +353,7 @@ onMounted(loadMatrix)
             "
             @click="transposed = false"
           >
-            按成员
+            {{ t('matrix.toolbar.byMember') }}
           </button>
           <button
             type="button"
@@ -350,7 +365,7 @@ onMounted(loadMatrix)
             "
             @click="transposed = true"
           >
-            按题目
+            {{ t('matrix.toolbar.byProblem') }}
           </button>
         </div>
 
@@ -363,7 +378,7 @@ onMounted(loadMatrix)
           <template #icon>
             <NIcon :size="14"><RefreshCw /></NIcon>
           </template>
-          同步
+          {{ t('matrix.toolbar.sync') }}
         </NButton>
 
         <NDropdown :options="moreMenuOptions" @select="handleMenuSelect">
@@ -380,8 +395,8 @@ onMounted(loadMatrix)
     <div class="relative flex-1 overflow-auto bg-[var(--background)]">
       <EmptyState
         v-if="!loading && (!matrix || filteredProblems.length === 0)"
-        title="暂无可展示的数据"
-        description="请检查筛选条件，或确认该计划已绑定包含题目的题单。"
+        :title="t('matrix.empty.title')"
+        :description="t('matrix.empty.description')"
       />
 
       <!-- DEFAULT VIEW: Rows = Members, Cols = Problems -->
@@ -407,7 +422,7 @@ onMounted(loadMatrix)
                 class="hover:underline"
                 @click="sortBy = 'student_id'"
               >
-                成员
+                {{ t('matrix.table.member') }}
               </button>
             </th>
             <th
@@ -419,7 +434,7 @@ onMounted(loadMatrix)
                 class="hover:underline"
                 @click="sortBy = sortBy === 'solved' ? 'on_time' : 'solved'"
               >
-                {{ sortBy === 'on_time' ? '按时' : '完成' }}
+                {{ sortBy === 'on_time' ? t('matrix.table.onTime') : t('matrix.table.solved') }}
               </button>
             </th>
 
@@ -454,7 +469,7 @@ onMounted(loadMatrix)
                 rowspan="2"
                 class="sticky top-[30px] z-20 w-16 min-w-16 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-1.5 text-center text-[11px] font-normal text-[var(--muted-foreground)]"
               >
-                小计
+                {{ t('matrix.table.subtotal') }}
               </th>
               <template v-else>
                 <th
@@ -489,7 +504,7 @@ onMounted(loadMatrix)
                   <div class="text-xs">
                     <div class="font-medium">{{ p.title }}</div>
                     <div class="opacity-75">
-                      {{ p.source_label }} · {{ p.specialty }} / {{ p.topic || '其他' }}
+                      {{ p.source_label }} · {{ p.specialty }} / {{ p.topic || t('matrix.group.otherTopic') }}
                     </div>
                   </div>
                 </NTooltip>
@@ -601,7 +616,7 @@ onMounted(loadMatrix)
               colspan="3"
               class="sticky bottom-0 left-0 z-30 border-r border-t border-[var(--border)] bg-[var(--sidebar)] px-3 text-right text-[11px] font-medium text-[var(--muted-foreground)]"
             >
-              题目通过人数（通过率）
+              {{ t('matrix.table.passRateSummary') }}
             </td>
             <template v-for="group in specialtyGroups" :key="`foot-${group.key}`">
               <td
@@ -635,22 +650,22 @@ onMounted(loadMatrix)
             <th
               class="sticky left-0 top-0 z-30 w-28 min-w-28 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-2 text-left font-medium text-[var(--foreground)]"
             >
-              一级分类
+              {{ t('matrix.table.specialty') }}
             </th>
             <th
               class="sticky left-[112px] top-0 z-30 w-24 min-w-24 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-2 text-left font-medium text-[var(--muted-foreground)]"
             >
-              二级标签
+              {{ t('matrix.table.topic') }}
             </th>
             <th
               class="sticky left-[208px] top-0 z-30 w-52 min-w-52 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-3 py-2 text-left font-medium text-[var(--foreground)]"
             >
-              题目
+              {{ t('matrix.table.problem') }}
             </th>
             <th
               class="sticky left-[416px] top-0 z-30 w-20 min-w-20 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-2 text-right font-medium text-[var(--foreground)]"
             >
-              通过率
+              {{ t('matrix.table.passRate') }}
             </th>
             <th
               v-for="m in filteredMembers"
@@ -687,7 +702,7 @@ onMounted(loadMatrix)
                 colspan="3"
                 class="sticky left-[112px] z-10 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-3 text-[11px] text-[var(--muted-foreground)]"
               >
-                小计（已折叠 {{ group.problems.length }} 题）
+                {{ t('matrix.group.subtotalCollapsed', { count: group.problems.length }) }}
               </td>
               <td
                 v-for="m in filteredMembers"
@@ -720,7 +735,7 @@ onMounted(loadMatrix)
                       <span class="break-words">{{ group.label }}</span>
                     </button>
                     <div class="mt-0.5 pl-4 text-[10px] tabular-nums text-[var(--muted-foreground)]">
-                      {{ group.problems.length }} 题
+                      {{ t('matrix.group.problemCount', { n: group.problems.length }) }}
                     </div>
                   </td>
 
@@ -830,18 +845,18 @@ onMounted(loadMatrix)
               )
             "
           >
-            打开题目
+            {{ t('matrix.drawer.openProblem') }}
           </NButton>
         </div>
 
         <div v-if="drawerLoading" class="py-8 text-center text-xs text-[var(--muted-foreground)]">
-          加载提交记录中...
+          {{ t('matrix.drawer.loading') }}
         </div>
 
         <EmptyState
           v-else-if="drawerSubmissions.length === 0"
-          title="暂无提交记录"
-          description="该成员尚未在站内或已同步的远程 OJ 记录中提交此题。"
+          :title="t('matrix.drawer.emptyTitle')"
+          :description="t('matrix.drawer.emptyDescription')"
         />
 
         <div v-else class="space-y-2.5">
@@ -875,12 +890,12 @@ onMounted(loadMatrix)
                 </span>
               </div>
               <span class="text-[11px] text-[var(--muted-foreground)]">
-                {{ sub.source === 'site' ? '站内' : '同步' }}
+                {{ sub.source === 'site' ? t('matrix.drawer.sourceSite') : t('matrix.drawer.sourceSynced') }}
               </span>
             </div>
 
             <div class="mt-1.5 flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
-              <span>{{ new Date(sub.submitted_at).toLocaleString() }}</span>
+              <span>{{ d(new Date(sub.submitted_at), 'datetime') }}</span>
               <div class="flex items-center gap-2">
                 <a
                   v-if="sub.remote_url"
@@ -889,7 +904,7 @@ onMounted(loadMatrix)
                   rel="noopener noreferrer"
                   class="cursor-pointer hover:text-[var(--foreground)] hover:underline"
                 >
-                  原站记录
+                  {{ t('matrix.drawer.remoteRecord') }}
                 </a>
                 <button
                   v-if="sub.can_view_code && sub.code"
@@ -897,7 +912,7 @@ onMounted(loadMatrix)
                   class="font-medium text-[var(--foreground)] hover:underline"
                   @click="expandedSubId = expandedSubId === sub.id ? null : sub.id"
                 >
-                  {{ expandedSubId === sub.id ? '收起代码' : '查看代码' }}
+                  {{ expandedSubId === sub.id ? t('matrix.drawer.hideCode') : t('matrix.drawer.viewCode') }}
                 </button>
               </div>
             </div>
@@ -907,12 +922,14 @@ onMounted(loadMatrix)
               class="mt-2.5 border-t border-[var(--border)] pt-2.5"
             >
               <div class="mb-1.5 flex items-center justify-between">
-                <span class="text-[11px] font-medium text-[var(--muted-foreground)]">源代码</span>
+                <span class="text-[11px] font-medium text-[var(--muted-foreground)]">
+                  {{ t('matrix.drawer.sourceCode') }}
+                </span>
                 <NButton size="tiny" quaternary @click="copyCode(sub.code)">
                   <template #icon>
                     <NIcon :size="12"><Copy /></NIcon>
                   </template>
-                  复制
+                  {{ t('matrix.drawer.copy') }}
                 </NButton>
               </div>
               <pre

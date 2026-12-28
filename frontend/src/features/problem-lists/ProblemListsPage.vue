@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { NButton, NForm, NFormItem, NInput, NModal, NTag, useMessage } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import { api, ApiError } from '@/api/client'
+import { api, ApiError, apiErrorText } from '@/api/client'
 import type { ProblemListSummary } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
+const { t } = useI18n()
 const auth = useAuthStore()
 const message = useMessage()
 
@@ -34,7 +36,7 @@ async function loadLists() {
     const query = auth.currentOrgId ? `?org_id=${auth.currentOrgId}` : ''
     lists.value = await api.get<ProblemListSummary[]>(`/problem-lists${query}`)
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载题单失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('lists.message.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -51,11 +53,15 @@ async function handleSyncSteps() {
       problems_created: number
     }>('/admin/steps/sync')
     message.success(
-      `已同步 ${res.lists_synced} 份内置题单（${res.items_synced} 题，新增 ${res.problems_created} 题）`,
+      t('lists.message.syncDone', {
+        lists: res.lists_synced,
+        items: res.items_synced,
+        created: res.problems_created,
+      }),
     )
     await loadLists()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '同步失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('lists.message.syncFailed'))
   } finally {
     syncingSteps.value = false
   }
@@ -63,7 +69,7 @@ async function handleSyncSteps() {
 
 async function handleCreate() {
   if (!createForm.value.title.trim()) {
-    message.warning('请输入题单名称')
+    message.warning(t('lists.message.titleRequired'))
     return
   }
   creating.value = true
@@ -80,7 +86,7 @@ async function handleCreate() {
     await loadLists()
     router.push(`/lists/${created.id}`)
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '创建失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('lists.message.createFailed'))
   } finally {
     creating.value = false
   }
@@ -88,24 +94,24 @@ async function handleCreate() {
 
 async function handleClone(list: ProblemListSummary) {
   if (!auth.currentOrgId) {
-    message.warning('请先在左侧选择目标组织')
+    message.warning(t('lists.message.orgRequired'))
     return
   }
   try {
     const cloned = await api.post<{ id: number }>(`/problem-lists/${list.id}/clone`, {
       target_org_id: auth.currentOrgId,
     })
-    message.success('已克隆到当前组织')
+    message.success(t('lists.message.cloneDone'))
     router.push(`/lists/${cloned.id}`)
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '克隆失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('lists.message.cloneFailed'))
   }
 }
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader title="题单" subtitle="全局内置阶梯题单与当前组织私有题单">
+    <PageHeader :title="t('lists.title')" :subtitle="t('lists.subtitle')">
       <template #actions>
         <NButton
           v-if="auth.user?.is_superadmin"
@@ -113,10 +119,10 @@ async function handleClone(list: ProblemListSummary) {
           :loading="syncingSteps"
           @click="handleSyncSteps"
         >
-          同步内置 steps
+          {{ t('lists.action.syncSteps') }}
         </NButton>
         <NButton v-if="canCreate" type="primary" size="small" @click="showCreate = true">
-          新建题单
+          {{ t('lists.action.create') }}
         </NButton>
       </template>
     </PageHeader>
@@ -126,14 +132,14 @@ async function handleClone(list: ProblemListSummary) {
       <section v-if="auth.currentOrgId">
         <div class="mb-2.5 flex items-center justify-between">
           <h2 class="text-xs font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
-            组织私有题单（{{ orgLists.length }}）
+            {{ t('lists.orgSection', { count: orgLists.length }) }}
           </h2>
         </div>
         <div
           v-if="orgLists.length === 0"
           class="rounded-[var(--radius)] border border-dashed border-[var(--border)] px-4 py-6 text-center text-xs text-[var(--muted-foreground)]"
         >
-          当前组织还没有私有题单，可从下方全局题单克隆或新建。
+          {{ t('lists.orgEmpty') }}
         </div>
         <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div
@@ -153,9 +159,9 @@ async function handleClone(list: ProblemListSummary) {
               </p>
             </div>
             <div class="mt-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-              <span class="tabular-nums">{{ item.item_count }} 题</span>
+              <span class="tabular-nums">{{ t('lists.item.itemCount', { n: item.item_count }) }}</span>
               <RouterLink :to="`/lists/${item.id}`" class="text-[var(--foreground)] hover:underline">
-                查看
+                {{ t('lists.action.view') }}
               </RouterLink>
             </div>
           </div>
@@ -165,12 +171,12 @@ async function handleClone(list: ProblemListSummary) {
       <!-- Global Built-in Lists -->
       <section>
         <h2 class="mb-2.5 text-xs font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
-          全局题单（{{ globalLists.length }}）
+          {{ t('lists.globalSection', { count: globalLists.length }) }}
         </h2>
         <EmptyState
           v-if="!loading && globalLists.length === 0"
-          title="暂无全局题单"
-          description="超管可点击右上角「同步内置 steps」导入内置 8 份经典题单。"
+          :title="t('lists.globalEmpty.title')"
+          :description="t('lists.globalEmpty.description')"
         />
         <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div
@@ -186,14 +192,14 @@ async function handleClone(list: ProblemListSummary) {
                 >
                   {{ item.title }}
                 </RouterLink>
-                <NTag v-if="item.is_builtin" size="tiny">内置</NTag>
+                <NTag v-if="item.is_builtin" size="tiny">{{ t('lists.item.builtin') }}</NTag>
               </div>
               <p v-if="item.description" class="mt-1 line-clamp-2 text-xs text-[var(--muted-foreground)]">
                 {{ item.description }}
               </p>
             </div>
             <div class="mt-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-              <span class="tabular-nums">{{ item.item_count }} 题</span>
+              <span class="tabular-nums">{{ t('lists.item.itemCount', { n: item.item_count }) }}</span>
               <div class="flex items-center gap-2">
                 <NButton
                   v-if="auth.currentOrgId && auth.isCurrentOrgAdmin"
@@ -201,10 +207,10 @@ async function handleClone(list: ProblemListSummary) {
                   quaternary
                   @click="handleClone(item)"
                 >
-                  克隆到本组织
+                  {{ t('lists.action.clone') }}
                 </NButton>
                 <RouterLink :to="`/lists/${item.id}`" class="text-[var(--foreground)] hover:underline">
-                  查看
+                  {{ t('lists.action.view') }}
                 </RouterLink>
               </div>
             </div>
@@ -213,17 +219,22 @@ async function handleClone(list: ProblemListSummary) {
       </section>
     </div>
 
-    <NModal v-model:show="showCreate" preset="card" title="新建题单" class="max-w-md">
+    <NModal v-model:show="showCreate" preset="card" :title="t('lists.create.title')" class="max-w-md">
       <NForm @submit.prevent="handleCreate">
-        <NFormItem label="题单名称">
-          <NInput v-model:value="createForm.title" placeholder="例如 算法入门第 1 周" />
+        <NFormItem :label="t('lists.create.nameLabel')">
+          <NInput
+            v-model:value="createForm.title"
+            :placeholder="t('lists.create.namePlaceholder')"
+          />
         </NFormItem>
-        <NFormItem label="简介（选填）">
+        <NFormItem :label="t('lists.create.descLabel')">
           <NInput v-model:value="createForm.description" type="textarea" :rows="2" />
         </NFormItem>
         <div class="flex justify-end gap-2">
-          <NButton @click="showCreate = false">取消</NButton>
-          <NButton type="primary" :loading="creating" attr-type="submit">创建</NButton>
+          <NButton @click="showCreate = false">{{ t('common.action.cancel') }}</NButton>
+          <NButton type="primary" :loading="creating" attr-type="submit">
+            {{ t('common.action.create') }}
+          </NButton>
         </div>
       </NForm>
     </NModal>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   NButton,
   NDrawer,
@@ -15,12 +16,13 @@ import {
 import { Copy, ExternalLink, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import { api, ApiError } from '@/api/client'
+import { api, ApiError, apiErrorText } from '@/api/client'
 import type { SubmissionFeedItem, SubmissionFeedResponse, SubmissionItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { problemPath } from '@/utils/problemRoute'
 import { normalizeLanguage } from '@/utils/language'
 
+const { t, d } = useI18n()
 const auth = useAuthStore()
 const message = useMessage()
 
@@ -45,11 +47,11 @@ const drawerDetail = ref<SubmissionItem | null>(null)
 
 const subtitle = computed(() => {
   const scope = onlyMine.value
-    ? '仅看自己'
+    ? t('submissions.scope.mine')
     : auth.currentOrg
-      ? `${auth.currentOrg.name} 成员`
-      : '全部可见记录'
-  return `${scope} · 共 ${total.value} 条`
+      ? t('submissions.scope.org', { name: auth.currentOrg.name })
+      : t('submissions.scope.all')
+  return t('submissions.subtitle', { scope, count: total.value })
 })
 
 function verdictTagType(verdict: string): 'success' | 'warning' | 'error' | 'default' {
@@ -83,7 +85,7 @@ async function loadFeed() {
     items.value = res.items
     total.value = res.total
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载提交记录失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('submissions.message.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -108,7 +110,7 @@ async function openCodeDrawer(item: SubmissionFeedItem) {
   try {
     drawerDetail.value = await api.get<SubmissionItem>(`/submissions/${item.id}`)
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载代码失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('submissions.message.codeLoadFailed'))
   } finally {
     drawerLoading.value = false
   }
@@ -116,24 +118,24 @@ async function openCodeDrawer(item: SubmissionFeedItem) {
 
 async function copyCode(code: string) {
   await navigator.clipboard.writeText(code)
-  message.success('已复制代码')
+  message.success(t('submissions.message.copiedCode'))
 }
 </script>
 
 <template>
   <div class="flex h-full flex-col overflow-hidden">
-    <PageHeader title="提交记录" :subtitle="subtitle">
+    <PageHeader :title="t('submissions.title')" :subtitle="subtitle">
       <template #actions>
         <label class="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-[var(--foreground)]">
           <NSwitch v-model:value="onlyMine" size="small" />
-          <span class="whitespace-nowrap">只看自己</span>
+          <span class="whitespace-nowrap">{{ t('submissions.filter.onlyMine') }}</span>
         </label>
         <NSelect
           v-model:value="platformFilter"
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="平台"
+          :placeholder="t('submissions.filter.platform')"
           class="!w-24 shrink-0"
           :options="[
             { label: 'SDUTOJ', value: 'sdut' },
@@ -146,7 +148,7 @@ async function copyCode(code: string) {
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="结果"
+          :placeholder="t('submissions.filter.verdict')"
           class="!w-22 shrink-0"
           :options="[
             { label: 'AC', value: 'AC' },
@@ -163,18 +165,18 @@ async function copyCode(code: string) {
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="来源"
+          :placeholder="t('submissions.filter.source')"
           class="!w-22 shrink-0"
           :options="[
-            { label: '站内提交', value: 'site' },
-            { label: '远程同步', value: 'remote_sync' },
+            { label: t('submissions.filter.sourceSite'), value: 'site' },
+            { label: t('submissions.filter.sourceRemote'), value: 'remote_sync' },
           ]"
         />
         <NInput
           v-model:value="search"
           size="small"
           clearable
-          placeholder="搜索成员 / 题目"
+          :placeholder="t('submissions.filter.searchPlaceholder')"
           class="!w-36 shrink-0"
           @keyup.enter="
             () => {
@@ -198,8 +200,8 @@ async function copyCode(code: string) {
     <div class="flex-1 overflow-y-auto px-6 py-4">
       <EmptyState
         v-if="!loading && items.length === 0"
-        title="暂无提交记录"
-        description="调整筛选条件，或在题目页面提交代码、在账号绑定页同步远程记录。"
+        :title="t('submissions.empty.title')"
+        :description="t('submissions.empty.description')"
       />
 
       <div
@@ -211,13 +213,15 @@ async function copyCode(code: string) {
             <tr
               class="border-b border-[var(--border)] bg-[var(--sidebar)] text-xs text-[var(--muted-foreground)]"
             >
-              <th class="px-4 py-2 font-medium">提交时间</th>
-              <th class="px-3 py-2 font-medium">成员</th>
-              <th class="px-3 py-2 font-medium">题目</th>
-              <th class="px-3 py-2 font-medium">结果</th>
-              <th class="px-3 py-2 font-medium">语言</th>
-              <th class="px-3 py-2 text-right font-medium">耗时 / 内存</th>
-              <th class="px-3 py-2 font-medium">来源</th>
+              <th class="px-4 py-2 font-medium">{{ t('submissions.table.time') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('submissions.table.member') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('submissions.table.problem') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('submissions.table.verdict') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('submissions.table.language') }}</th>
+              <th class="px-3 py-2 text-right font-medium">
+                {{ t('submissions.table.timeMemory') }}
+              </th>
+              <th class="px-3 py-2 font-medium">{{ t('submissions.table.source') }}</th>
               <th class="px-4 py-2 text-right font-medium"></th>
             </tr>
           </thead>
@@ -228,7 +232,7 @@ async function copyCode(code: string) {
               class="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--accent)]/40"
             >
               <td class="whitespace-nowrap px-4 py-2 text-xs tabular-nums text-[var(--muted-foreground)]">
-                {{ new Date(item.submitted_at).toLocaleString() }}
+                {{ d(new Date(item.submitted_at), 'datetime') }}
               </td>
               <td class="px-3 py-2">
                 <RouterLink
@@ -274,7 +278,7 @@ async function copyCode(code: string) {
                 <span v-else>—</span>
               </td>
               <td class="px-3 py-2 text-xs text-[var(--muted-foreground)]">
-                {{ item.source === 'site' ? '站内' : '同步' }}
+                {{ item.source === 'site' ? t('submissions.table.sourceSite') : t('submissions.table.sourceRemote') }}
               </td>
               <td class="whitespace-nowrap px-4 py-2 text-right">
                 <div class="flex items-center justify-end gap-2">
@@ -284,7 +288,7 @@ async function copyCode(code: string) {
                     quaternary
                     @click="openCodeDrawer(item)"
                   >
-                    代码
+                    {{ t('submissions.table.code') }}
                   </NButton>
                   <a
                     v-if="item.remote_url"
@@ -292,7 +296,7 @@ async function copyCode(code: string) {
                     target="_blank"
                     rel="noopener noreferrer"
                     class="inline-flex cursor-pointer items-center text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    title="查看原 OJ 提交"
+                    :title="t('submissions.table.viewRemote')"
                   >
                     <NIcon :size="13"><ExternalLink /></NIcon>
                   </a>
@@ -319,11 +323,11 @@ async function copyCode(code: string) {
     <NDrawer v-model:show="drawerOpen" :width="520" placement="right">
       <NDrawerContent
         v-if="drawerMeta"
-        :title="`${drawerMeta.display_name} · ${drawerMeta.problem_title}`"
+        :title="t('submissions.drawer.title', { name: drawerMeta.display_name, problem: drawerMeta.problem_title })"
         closable
       >
         <div v-if="drawerLoading" class="py-10 text-center text-xs text-[var(--muted-foreground)]">
-          加载提交详情中...
+          {{ t('submissions.drawer.loading') }}
         </div>
         <template v-else-if="drawerDetail">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3 text-xs">
@@ -351,7 +355,7 @@ async function copyCode(code: string) {
               @click="copyCode(drawerDetail.code)"
             >
               <template #icon><NIcon :size="12"><Copy /></NIcon></template>
-              复制代码
+              {{ t('submissions.drawer.copyCode') }}
             </NButton>
           </div>
 
@@ -359,7 +363,9 @@ async function copyCode(code: string) {
             v-if="drawerDetail.code"
             class="max-h-[65vh] overflow-auto rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--muted)] p-3 font-mono text-xs leading-relaxed"
           >{{ drawerDetail.code }}</pre>
-          <p v-else class="text-xs text-[var(--muted-foreground)]">该记录无站内源代码。</p>
+          <p v-else class="text-xs text-[var(--muted-foreground)]">
+            {{ t('submissions.drawer.noCode') }}
+          </p>
 
           <pre
             v-if="drawerDetail.compile_info"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   NButton,
   NCheckbox,
@@ -13,9 +14,10 @@ import {
   useMessage,
 } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
-import { api, ApiError } from '@/api/client'
+import { api, apiErrorText, ApiError } from '@/api/client'
 import type { RemoteBindingDetail } from '@/api/types'
 
+const { t, d } = useI18n()
 const message = useMessage()
 const bindings = ref<RemoteBindingDetail[]>([])
 const loading = ref(false)
@@ -42,7 +44,7 @@ async function loadBindings() {
   try {
     bindings.value = await api.get<RemoteBindingDetail[]>('/remote/bindings')
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载绑定状态失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('bindings.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -72,10 +74,10 @@ async function handleSaveBind() {
       ...form.value,
     })
     showBindModal.value = false
-    message.success(`${activePlatform.value.label} 绑定成功`)
+    message.success(t('bindings.message.bindSuccess', { label: activePlatform.value.label }))
     await loadBindings()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '绑定失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('bindings.message.bindFailed'))
   } finally {
     saving.value = false
   }
@@ -88,11 +90,17 @@ async function handleCheck(b: RemoteBindingDetail) {
   try {
     const updated = await api.post<RemoteBindingDetail>(`/remote/bindings/${b.platform}/check`)
     message[updated.is_valid ? 'success' : 'warning'](
-      updated.is_valid ? `${b.label} 会话有效` : `${b.label} 会话已过期，请重新绑定`,
+      updated.is_valid
+        ? t('bindings.message.checkValid', { label: b.label })
+        : t('bindings.message.checkExpired', { label: b.label }),
     )
     await loadBindings()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : `${b.label} 检测失败`)
+    message.error(
+      err instanceof ApiError
+        ? apiErrorText(err)
+        : t('bindings.message.checkFailed', { label: b.label }),
+    )
   } finally {
     const done = new Set(checkingPlatforms.value)
     done.delete(b.platform)
@@ -109,12 +117,17 @@ async function handleSync(b: RemoteBindingDetail, full = false) {
     const res = await api.post<{ synced_submissions: number }>(
       `/remote/bindings/${b.platform}/sync${query}`,
     )
+    const mode = full ? t('bindings.message.syncFull') : t('bindings.message.syncIncremental')
     message.success(
-      `${b.label} ${full ? '全量' : '增量'}同步完成，新增/更新 ${res.synced_submissions} 条记录`,
+      t('bindings.message.syncDone', { label: b.label, mode, n: res.synced_submissions }),
     )
     await loadBindings()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : `${b.label} 同步失败`)
+    message.error(
+      err instanceof ApiError
+        ? apiErrorText(err)
+        : t('bindings.message.syncFailed', { label: b.label }),
+    )
   } finally {
     const done = new Set(syncingPlatforms.value)
     done.delete(b.platform)
@@ -125,10 +138,10 @@ async function handleSync(b: RemoteBindingDetail, full = false) {
 async function handleUnbind(b: RemoteBindingDetail) {
   try {
     await api.delete(`/remote/bindings/${b.platform}`)
-    message.success(`已解绑 ${b.label}`)
+    message.success(t('bindings.message.unbindSuccess', { label: b.label }))
     await loadBindings()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '解绑失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('bindings.message.unbindFailed'))
   }
 }
 
@@ -138,8 +151,8 @@ onMounted(loadBindings)
 <template>
   <div class="flex h-full flex-col">
     <PageHeader
-      title="账号绑定"
-      subtitle="配置远程 OJ 账号以支持站内直接提交与自动同步站外做题进度"
+      :title="t('bindings.title')"
+      :subtitle="t('bindings.subtitle')"
     />
 
     <div class="flex-1 overflow-y-auto px-6 py-5">
@@ -154,22 +167,41 @@ onMounted(loadBindings)
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span class="text-sm font-medium text-[var(--foreground)]">{{ b.label }}</span>
-              <NTag v-if="b.is_bound && b.is_valid" size="tiny" type="success">已绑定</NTag>
-              <NTag v-else-if="b.is_bound && !b.is_valid" size="tiny" type="warning">会话过期</NTag>
-              <NTag v-else size="tiny">未绑定</NTag>
+              <NTag v-if="b.is_bound && b.is_valid" size="tiny" type="success">
+                {{ t('bindings.status.bound') }}
+              </NTag>
+              <NTag v-else-if="b.is_bound && !b.is_valid" size="tiny" type="warning">
+                {{ t('bindings.status.expired') }}
+              </NTag>
+              <NTag v-else size="tiny">{{ t('bindings.status.unbound') }}</NTag>
               <span v-if="!b.supports_direct_submit" class="text-xs text-[var(--muted-foreground)]">
-                仅同步记录
+                {{ t('bindings.syncOnly') }}
               </span>
             </div>
             <div class="mt-1 text-xs text-[var(--muted-foreground)]">
               <template v-if="b.is_bound">
-                <span>Handle: <strong class="font-mono text-[var(--foreground)]">{{ b.handle || '—' }}</strong></span>
+                <span>
+                  {{ t('bindings.handle') }}:
+                  <strong class="font-mono text-[var(--foreground)]">{{ b.handle || '—' }}</strong>
+                </span>
                 <span class="mx-2">·</span>
                 <span>
-                  上次同步：{{ b.last_synced_at ? new Date(b.last_synced_at).toLocaleString() : '尚未同步' }}
+                  {{
+                    t('bindings.lastSync', {
+                      time: b.last_synced_at
+                        ? d(new Date(b.last_synced_at), 'datetime')
+                        : t('bindings.neverSynced'),
+                    })
+                  }}
                 </span>
               </template>
-              <span v-else>绑定后可自动同步该平台的 AC 记录{{ b.supports_direct_submit ? '并支持站内提交' : '' }}。</span>
+              <span v-else>
+                {{
+                  t('bindings.unboundHint', {
+                    extra: b.supports_direct_submit ? t('bindings.unboundHintSubmit') : '',
+                  })
+                }}
+              </span>
             </div>
             <p v-if="b.last_sync_error" class="mt-1 text-xs text-[var(--destructive)]">
               {{ b.last_sync_error }}
@@ -183,7 +215,7 @@ onMounted(loadBindings)
                 :loading="syncingPlatforms.has(b.platform)"
                 @click="handleSync(b, false)"
               >
-                同步记录
+                {{ t('bindings.action.sync') }}
               </NButton>
               <NButton
                 size="small"
@@ -191,7 +223,7 @@ onMounted(loadBindings)
                 :loading="syncingPlatforms.has(b.platform)"
                 @click="handleSync(b, true)"
               >
-                全量
+                {{ t('bindings.action.full') }}
               </NButton>
               <NButton
                 size="small"
@@ -199,9 +231,11 @@ onMounted(loadBindings)
                 :loading="checkingPlatforms.has(b.platform)"
                 @click="handleCheck(b)"
               >
-                检测
+                {{ t('bindings.action.check') }}
               </NButton>
-              <NButton size="small" quaternary @click="openBind(b)">更新</NButton>
+              <NButton size="small" quaternary @click="openBind(b)">
+                {{ t('bindings.action.update') }}
+              </NButton>
               <NButton
                 v-if="b.platform !== 'sdut'"
                 size="small"
@@ -209,10 +243,12 @@ onMounted(loadBindings)
                 type="error"
                 @click="handleUnbind(b)"
               >
-                解绑
+                {{ t('bindings.action.unbind') }}
               </NButton>
             </template>
-            <NButton v-else size="small" type="primary" @click="openBind(b)">绑定账号</NButton>
+            <NButton v-else size="small" type="primary" @click="openBind(b)">
+              {{ t('bindings.action.bind') }}
+            </NButton>
           </div>
         </div>
       </div>
@@ -221,7 +257,7 @@ onMounted(loadBindings)
     <NModal
       v-model:show="showBindModal"
       preset="card"
-      :title="`绑定 ${activePlatform?.label || ''}`"
+      :title="t('bindings.bind.title', { label: activePlatform?.label || '' })"
       class="max-w-md"
     >
       <template v-if="activePlatform">
@@ -232,52 +268,68 @@ onMounted(loadBindings)
           size="small"
           class="mb-4"
         >
-          <NTabPane v-if="activePlatform.auth_modes.includes('password')" name="password" tab="账密登录" />
-          <NTabPane v-if="activePlatform.auth_modes.includes('cookie')" name="cookie" tab="Cookie / cURL" />
+          <NTabPane
+            v-if="activePlatform.auth_modes.includes('password')"
+            name="password"
+            :tab="t('bindings.bind.tabPassword')"
+          />
+          <NTabPane
+            v-if="activePlatform.auth_modes.includes('cookie')"
+            name="cookie"
+            :tab="t('bindings.bind.tabCookie')"
+          />
         </NTabs>
 
         <NForm @submit.prevent="handleSaveBind">
           <template v-if="authMode === 'password'">
-            <NFormItem label="用户名">
-              <NInput v-model:value="form.username" placeholder="远程 OJ 用户名" />
+            <NFormItem :label="t('bindings.bind.username')">
+              <NInput v-model:value="form.username" :placeholder="t('bindings.bind.usernamePlaceholder')" />
             </NFormItem>
-            <NFormItem label="密码">
+            <NFormItem :label="t('bindings.bind.password')">
               <NInput v-model:value="form.password" type="password" show-password-on="click" />
             </NFormItem>
             <NCheckbox v-model:checked="form.persist_credentials" class="mb-4">
-              加密保存凭据以便会话过期时自动重登
+              {{ t('bindings.bind.persist') }}
             </NCheckbox>
           </template>
 
           <template v-else-if="authMode === 'cookie'">
-            <NFormItem label="从浏览器复制的 cURL 命令">
+            <NFormItem :label="t('bindings.bind.curlLabel')">
               <NInput
                 v-model:value="form.raw_curl"
                 type="textarea"
                 :rows="4"
-                placeholder="在开发者工具中 Copy as cURL 后粘贴到此处"
+                :placeholder="t('bindings.bind.curlPlaceholder')"
               />
             </NFormItem>
           </template>
 
           <template v-else-if="authMode === 'cf_api'">
             <p class="mb-3 text-xs text-[var(--muted-foreground)]">
-              请在 Codeforces 的 Settings → API 页面生成 API Key 与 Secret。
+              {{ t('bindings.bind.cfApiHint') }}
+              <a
+                href="https://codeforces.com/settings/api"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-[var(--foreground)] underline hover:opacity-80"
+              >https://codeforces.com/settings/api</a>
             </p>
-            <NFormItem label="Codeforces Handle">
-              <NInput v-model:value="form.handle" placeholder="例如 tourist" />
+            <NFormItem :label="t('bindings.bind.cfHandle')">
+              <NInput v-model:value="form.handle" :placeholder="t('bindings.bind.cfHandlePlaceholder')" />
             </NFormItem>
-            <NFormItem label="API Key">
+            <NFormItem :label="t('bindings.bind.apiKey')">
               <NInput v-model:value="form.api_key" />
             </NFormItem>
-            <NFormItem label="API Secret">
+            <NFormItem :label="t('bindings.bind.apiSecret')">
               <NInput v-model:value="form.api_secret" type="password" show-password-on="click" />
             </NFormItem>
           </template>
 
           <div class="flex justify-end gap-2">
-            <NButton @click="showBindModal = false">取消</NButton>
-            <NButton type="primary" :loading="saving" attr-type="submit">验证并保存</NButton>
+            <NButton @click="showBindModal = false">{{ t('bindings.bind.cancel') }}</NButton>
+            <NButton type="primary" :loading="saving" attr-type="submit">
+              {{ t('bindings.bind.submit') }}
+            </NButton>
           </div>
         </NForm>
       </template>

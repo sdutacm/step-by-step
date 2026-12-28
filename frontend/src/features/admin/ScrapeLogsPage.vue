@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   NButton,
   NDrawer,
@@ -15,9 +16,10 @@ import {
 import { RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import { api, ApiError } from '@/api/client'
+import { api, apiErrorText, ApiError } from '@/api/client'
 import type { ScrapeLogItem, ScrapeLogListResponse } from '@/api/types'
 
+const { t, d } = useI18n()
 const message = useMessage()
 const dialog = useDialog()
 
@@ -35,16 +37,17 @@ const search = ref('')
 const drawerOpen = ref(false)
 const activeLog = ref<ScrapeLogItem | null>(null)
 
-const CATEGORY_LABELS: Record<string, string> = {
-  problem_fetch: '题面抓取',
-  remote_submit: '远程提交',
-  submission_sync: '提交同步',
-  plan_sync: '计划同步',
-  steps_sync: '题单同步',
-}
-
 function categoryLabel(cat: string) {
-  return CATEGORY_LABELS[cat] || cat
+  switch (cat) {
+    case 'problem_fetch':
+    case 'remote_submit':
+    case 'submission_sync':
+    case 'plan_sync':
+    case 'steps_sync':
+      return t(`admin.category.${cat}`)
+    default:
+      return cat
+  }
 }
 
 async function loadLogs() {
@@ -63,7 +66,7 @@ async function loadLogs() {
     items.value = res.items
     total.value = res.total
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载抓取日志失败')
+    message.error(err instanceof ApiError ? apiErrorText(err) : t('admin.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -87,19 +90,19 @@ function openDetail(item: ScrapeLogItem) {
 
 function confirmClearOld() {
   dialog.warning({
-    title: '清理 30 天前的抓取日志？',
-    content: '仅删除 30 天前的历史抓取日志，不影响任何业务数据。',
-    positiveText: '清理日志',
-    negativeText: '取消',
+    title: t('admin.clear.title'),
+    content: t('admin.clear.content'),
+    positiveText: t('admin.clear.confirm'),
+    negativeText: t('admin.clear.cancel'),
     onPositiveClick: async () => {
       try {
         const res = await api.delete<{ deleted_count: number }>(
           '/admin/scrape-logs?older_than_days=30',
         )
-        message.success(`已清理 ${res.deleted_count} 条日志`)
+        message.success(t('admin.clear.done', { n: res.deleted_count }))
         await loadLogs()
       } catch (err) {
-        message.error(err instanceof ApiError ? err.message : '清理失败')
+        message.error(err instanceof ApiError ? apiErrorText(err) : t('admin.clear.failed'))
       }
     },
   })
@@ -108,21 +111,21 @@ function confirmClearOld() {
 
 <template>
   <div class="flex h-full flex-col overflow-hidden">
-    <PageHeader title="抓取日志" :subtitle="`仅超级管理员可见 · 共 ${total} 条`">
+    <PageHeader :title="t('admin.title')" :subtitle="t('admin.subtitle', { n: total })">
       <template #actions>
         <NSelect
           v-model:value="categoryFilter"
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="类型"
+          :placeholder="t('admin.filter.category')"
           class="!w-24 shrink-0"
           :options="[
-            { label: '题面抓取', value: 'problem_fetch' },
-            { label: '远程提交', value: 'remote_submit' },
-            { label: '提交同步', value: 'submission_sync' },
-            { label: '计划同步', value: 'plan_sync' },
-            { label: '题单同步', value: 'steps_sync' },
+            { label: t('admin.category.problem_fetch'), value: 'problem_fetch' },
+            { label: t('admin.category.remote_submit'), value: 'remote_submit' },
+            { label: t('admin.category.submission_sync'), value: 'submission_sync' },
+            { label: t('admin.category.plan_sync'), value: 'plan_sync' },
+            { label: t('admin.category.steps_sync'), value: 'steps_sync' },
           ]"
         />
         <NSelect
@@ -130,14 +133,14 @@ function confirmClearOld() {
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="平台"
+          :placeholder="t('admin.filter.platform')"
           class="!w-24 shrink-0"
           :options="[
             { label: 'SDUTOJ', value: 'sdut' },
             { label: 'OpenJudge', value: 'openjudge' },
             { label: 'Codeforces', value: 'codeforces' },
-            { label: '全部平台', value: 'all' },
-            { label: '本地', value: 'local' },
+            { label: t('admin.platform.all'), value: 'all' },
+            { label: t('admin.platform.local'), value: 'local' },
           ]"
         />
         <NSelect
@@ -145,18 +148,18 @@ function confirmClearOld() {
           size="small"
           clearable
           :consistent-menu-width="false"
-          placeholder="状态"
+          :placeholder="t('admin.filter.status')"
           class="!w-20 shrink-0"
           :options="[
-            { label: '成功', value: 'success' },
-            { label: '失败', value: 'failed' },
+            { label: t('admin.status.success'), value: 'success' },
+            { label: t('admin.status.failed'), value: 'failed' },
           ]"
         />
         <NInput
           v-model:value="search"
           size="small"
           clearable
-          placeholder="搜索目标 / 摘要 / 错误"
+          :placeholder="t('admin.filter.search')"
           class="!w-40 shrink-0"
           @keyup.enter="
             () => {
@@ -171,7 +174,9 @@ function confirmClearOld() {
             }
           "
         />
-        <NButton size="small" quaternary @click="confirmClearOld">清理旧日志</NButton>
+        <NButton size="small" quaternary @click="confirmClearOld">
+          {{ t('admin.action.clearOld') }}
+        </NButton>
         <NButton size="small" quaternary :loading="loading" @click="loadLogs">
           <template #icon><NIcon :size="14"><RefreshCw /></NIcon></template>
         </NButton>
@@ -181,8 +186,8 @@ function confirmClearOld() {
     <div class="flex-1 overflow-y-auto px-6 py-4">
       <EmptyState
         v-if="!loading && items.length === 0"
-        title="暂无抓取日志"
-        description="执行题面抓取、远程提交、提交同步或题单同步后，记录会自动出现在这里。"
+        :title="t('admin.empty.title')"
+        :description="t('admin.empty.description')"
       />
 
       <div
@@ -194,14 +199,14 @@ function confirmClearOld() {
             <tr
               class="border-b border-[var(--border)] bg-[var(--sidebar)] text-xs text-[var(--muted-foreground)]"
             >
-              <th class="px-4 py-2 font-medium">时间</th>
-              <th class="px-3 py-2 font-medium">类型</th>
-              <th class="px-3 py-2 font-medium">平台</th>
-              <th class="px-3 py-2 font-medium">目标</th>
-              <th class="px-3 py-2 font-medium">状态</th>
-              <th class="px-3 py-2 text-right font-medium">耗时</th>
-              <th class="px-3 py-2 font-medium">用户</th>
-              <th class="px-3 py-2 font-medium">摘要</th>
+              <th class="px-4 py-2 font-medium">{{ t('admin.table.time') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('admin.table.type') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('admin.table.platform') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('admin.table.target') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('admin.table.status') }}</th>
+              <th class="px-3 py-2 text-right font-medium">{{ t('admin.table.duration') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('admin.table.user') }}</th>
+              <th class="px-3 py-2 font-medium">{{ t('admin.table.summary') }}</th>
               <th class="px-4 py-2 text-right font-medium"></th>
             </tr>
           </thead>
@@ -212,7 +217,7 @@ function confirmClearOld() {
               class="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--accent)]/40"
             >
               <td class="whitespace-nowrap px-4 py-2 text-xs tabular-nums text-[var(--muted-foreground)]">
-                {{ new Date(item.created_at).toLocaleString() }}
+                {{ d(new Date(item.created_at), 'datetime') }}
               </td>
               <td class="whitespace-nowrap px-3 py-2">
                 <NTag size="tiny">{{ categoryLabel(item.category) }}</NTag>
@@ -225,7 +230,7 @@ function confirmClearOld() {
               </td>
               <td class="whitespace-nowrap px-3 py-2">
                 <NTag size="tiny" :type="item.status === 'success' ? 'success' : 'error'">
-                  {{ item.status === 'success' ? '成功' : '失败' }}
+                  {{ t(item.status === 'success' ? 'admin.status.success' : 'admin.status.failed') }}
                 </NTag>
               </td>
               <td class="whitespace-nowrap px-3 py-2 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
@@ -238,7 +243,9 @@ function confirmClearOld() {
                 {{ item.summary || item.error || '—' }}
               </td>
               <td class="whitespace-nowrap px-4 py-2 text-right">
-                <NButton size="tiny" quaternary @click="openDetail(item)">详情</NButton>
+                <NButton size="tiny" quaternary @click="openDetail(item)">
+                  {{ t('admin.action.detail') }}
+                </NButton>
               </td>
             </tr>
           </tbody>
@@ -266,41 +273,43 @@ function confirmClearOld() {
         <div class="space-y-4 text-xs">
           <div class="grid grid-cols-2 gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--sidebar)] p-3">
             <div>
-              <span class="text-[var(--muted-foreground)]">状态：</span>
+              <span class="text-[var(--muted-foreground)]">{{ t('admin.detail.status') }}</span>
               <NTag size="tiny" :type="activeLog.status === 'success' ? 'success' : 'error'">
-                {{ activeLog.status === 'success' ? '成功' : '失败' }}
+                {{ t(activeLog.status === 'success' ? 'admin.status.success' : 'admin.status.failed') }}
               </NTag>
             </div>
             <div>
-              <span class="text-[var(--muted-foreground)]">平台：</span>
+              <span class="text-[var(--muted-foreground)]">{{ t('admin.detail.platform') }}</span>
               <span class="font-mono">{{ activeLog.platform }}</span>
             </div>
             <div>
-              <span class="text-[var(--muted-foreground)]">耗时：</span>
+              <span class="text-[var(--muted-foreground)]">{{ t('admin.detail.duration') }}</span>
               <span class="tabular-nums">
                 {{ activeLog.duration_ms !== null ? `${activeLog.duration_ms} ms` : '—' }}
               </span>
             </div>
             <div>
-              <span class="text-[var(--muted-foreground)]">用户：</span>
+              <span class="text-[var(--muted-foreground)]">{{ t('admin.detail.user') }}</span>
               <span class="font-mono">{{ activeLog.sdut_username || 'system' }}</span>
             </div>
           </div>
 
           <div>
-            <div class="mb-1 font-medium text-[var(--muted-foreground)]">摘要</div>
+            <div class="mb-1 font-medium text-[var(--muted-foreground)]">
+              {{ t('admin.detail.summary') }}
+            </div>
             <p class="text-[var(--foreground)]">{{ activeLog.summary || '—' }}</p>
           </div>
 
           <div v-if="activeLog.error">
-            <div class="mb-1 font-medium text-[var(--destructive)]">错误信息</div>
+            <div class="mb-1 font-medium text-[var(--destructive)]">{{ t('admin.detail.error') }}</div>
             <pre
               class="max-h-56 overflow-auto whitespace-pre-wrap rounded-[var(--radius-sm)] border border-[var(--destructive-border)] bg-[var(--destructive-subtle)] p-2.5 font-mono text-[11px] text-[var(--destructive)]"
             >{{ activeLog.error }}</pre>
           </div>
 
           <div v-if="activeLog.detail_json">
-            <div class="mb-1 font-medium text-[var(--muted-foreground)]">结构化详情</div>
+            <div class="mb-1 font-medium text-[var(--muted-foreground)]">{{ t('admin.detail.json') }}</div>
             <pre
               class="max-h-72 overflow-auto rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--muted)] p-2.5 font-mono text-[11px]"
             >{{ JSON.stringify(activeLog.detail_json, null, 2) }}</pre>

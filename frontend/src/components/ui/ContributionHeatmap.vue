@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { NTooltip } from 'naive-ui'
 import type { HeatmapDayItem } from '@/api/types'
 
+const { t } = useI18n()
 const props = defineProps<{
   startDate: string
   endDate: string
@@ -71,7 +73,7 @@ const grid = computed(() => {
       const acCount = inRange ? (entry?.ac_count ?? 0) : 0
       if (inRange && dow === 0 && cursor.getMonth() !== lastMonth) {
         lastMonth = cursor.getMonth()
-        monthLabel = `${lastMonth + 1}月`
+        monthLabel = t(`users.heatmap.month.${lastMonth + 1}`)
       }
       week.push({
         date: iso,
@@ -125,11 +127,11 @@ const levelClass = (level: 0 | 1 | 2 | 3 | 4) => {
           class="grid w-4 shrink-0 grid-rows-7 gap-[3px] text-right text-[10px] text-[var(--muted-foreground)]"
         >
           <span class="flex items-center justify-end"></span>
-          <span class="flex items-center justify-end">一</span>
+          <span class="flex items-center justify-end">{{ t('users.heatmap.weekday.1') }}</span>
           <span class="flex items-center justify-end"></span>
-          <span class="flex items-center justify-end">三</span>
+          <span class="flex items-center justify-end">{{ t('users.heatmap.weekday.3') }}</span>
           <span class="flex items-center justify-end"></span>
-          <span class="flex items-center justify-end">五</span>
+          <span class="flex items-center justify-end">{{ t('users.heatmap.weekday.5') }}</span>
           <span class="flex items-center justify-end"></span>
         </div>
 
@@ -149,7 +151,13 @@ const levelClass = (level: 0 | 1 | 2 | 3 | 4) => {
                   />
                 </template>
                 <span class="text-xs tabular-nums">
-                  {{ cell.date }}：{{ cell.count }} 次提交{{ cell.acCount > 0 ? `（${cell.acCount} 次 AC）` : '' }}
+                  {{
+                    t('users.heatmap.cell', {
+                      date: cell.date,
+                      count: cell.count,
+                      ac: cell.acCount > 0 ? t('users.heatmap.cellAc', { n: cell.acCount }) : '',
+                    })
+                  }}
                 </span>
               </NTooltip>
             </template>
@@ -159,13 +167,13 @@ const levelClass = (level: 0 | 1 | 2 | 3 | 4) => {
 
       <!-- Legend flush right -->
       <div class="mt-2.5 flex items-center justify-end gap-1 text-[10px] text-[var(--muted-foreground)]">
-        <span class="mr-1">少</span>
+        <span class="mr-1">{{ t('users.heatmap.legendLess') }}</span>
         <span class="h-[11px] w-[11px] rounded-[2px]" :class="levelClass(0)" />
         <span class="h-[11px] w-[11px] rounded-[2px]" :class="levelClass(1)" />
         <span class="h-[11px] w-[11px] rounded-[2px]" :class="levelClass(2)" />
         <span class="h-[11px] w-[11px] rounded-[2px]" :class="levelClass(3)" />
         <span class="h-[11px] w-[11px] rounded-[2px]" :class="levelClass(4)" />
-        <span class="ml-1">多</span>
+        <span class="ml-1">{{ t('users.heatmap.legendMore') }}</span>
       </div>
     </div>
   </div>
