@@ -1,0 +1,93 @@
+import zhCN from '../zh-CN/members'
+
+// Generated from zh-CN via OpenCC (s2twp) and reviewed; edit freely.
+const zhTW: typeof zhCN = {
+  title: '成員',
+  total: '共 {n} 人',
+  searchPlaceholder: '搜尋姓名 / 學號 / 使用者名稱',
+  statusAll: '全部狀態',
+  status: {
+    active: '正式成員',
+    pending: '待審批',
+  },
+  import: '批次匯入',
+  add: '新增成員',
+  empty: {
+    title: '暫無成員',
+    description: '你可以批次匯入 SDUTOJ 使用者名稱，或建立邀請碼讓成員自行加入。',
+  },
+  loadFailed: '載入成員失敗',
+  updated: '已更新',
+  updateFailed: '更新失敗',
+  remove: {
+    title: '移除成員「{name}」？',
+    content: '該成員將被移出當前組織及其下的所有訓練計劃，已有提交記錄不受影響。',
+    confirm: '移除成員',
+  },
+  removed: '已移除成員',
+  removeFailed: '移除失敗',
+  addWarning: '請輸入 SDUTOJ 使用者名稱',
+  added: '成員已新增',
+  addFailed: '新增失敗',
+  addModal: {
+    title: '新增成員 / 指定管理員',
+    usernameLabel: 'SDUTOJ 使用者名稱',
+    usernamePlaceholder: '未登入過本站的使用者將自動建立佔位帳號',
+    roleLabel: '組織內角色',
+    roleAdmin: '組織管理員',
+    roleMember: '普通成員',
+    displayNameLabel: '姓名（選填）',
+    displayNamePlaceholder: '備註名',
+    studentIdLabel: '學號（選填）',
+    studentIdPlaceholder: '學號 / 編號',
+    submit: '新增',
+  },
+  table: {
+    name: '姓名 / 學號',
+    accountStatus: '帳號狀態',
+    platforms: '已綁平台',
+    role: '角色',
+  },
+  accountStatus: {
+    placeholder: '未登入佔位',
+    active: '已啟用',
+  },
+  binding: {
+    bound: '已綁',
+  },
+  role: {
+    admin: '管理員',
+    member: '成員',
+  },
+  action: {
+    approve: '通過',
+    reject: '拒絕',
+    revokeAdmin: '取消管理員',
+    makeAdmin: '設為管理員',
+  },
+  importModal: {
+    title: '批次匯入成員',
+    desc: '上傳 CSV 或 Excel（.xlsx）檔案，包含列：{username}（必填）、{name}（選填）、{studentId}（選填）。新使用者將建立佔位帳號，首次用 SDUTOJ 帳密登入即自動啟用。',
+    colName: '姓名',
+    colStudentId: '學號',
+    parsing: '解析中...',
+    chooseFile: '選擇檔案 (.csv / .xlsx)',
+    downloadTemplate: '下載 CSV 模板',
+    template: '\ufeffsdut_username,姓名,學號\n20260001,張三,20260001\n',
+    parseFailed: '解析檔案失敗',
+    commitFailed: '匯入失敗',
+    toCreate: '新建佔位帳號',
+    toLink: '關聯已有帳號',
+    skipped: '跳過 / 錯誤行',
+    linkExisting: '將 {count} 個系統已有帳號直接關聯到當前組織',
+    skippedTitle: '跳過明細',
+    skippedRow: '第 {row} 行（{username}）：{reason}',
+    emptyUsername: '空',
+    reselect: '重新選擇',
+    confirm: '確認匯入',
+    done: '匯入完成：新建佔位帳號 {created} 人，關聯已有帳號 {linked} 人，跳過 {skipped} 行。',
+    finish: '完成',
+  },
+}
+
+export default zhTW

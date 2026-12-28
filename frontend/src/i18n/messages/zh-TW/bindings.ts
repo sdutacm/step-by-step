@@ -1,0 +1,60 @@
+import zhCN from '../zh-CN/bindings'
+
+// Generated from zh-CN via OpenCC (s2twp) and reviewed; edit freely.
+const zhTW: typeof zhCN = {
+  title: '帳號綁定',
+  subtitle: '配置遠端 OJ 帳號以支援站內直接提交與自動同步站外做題進度',
+  loadFailed: '載入綁定狀態失敗',
+  status: {
+    bound: '已綁定',
+    expired: '會話過期',
+    unbound: '未綁定',
+  },
+  syncOnly: '僅同步記錄',
+  handle: 'Handle',
+  lastSync: '上次同步：{time}',
+  neverSynced: '尚未同步',
+  unboundHint: '綁定後可自動同步該平台的 AC 記錄{extra}。',
+  unboundHintSubmit: '並支援站內提交',
+  action: {
+    sync: '同步記錄',
+    full: '全量',
+    check: '檢測',
+    update: '更新',
+    unbind: '解綁',
+    bind: '綁定帳號',
+  },
+  bind: {
+    title: '綁定 {label}',
+    tabPassword: '帳密登入',
+    tabCookie: 'Cookie / cURL',
+    username: '使用者名稱',
+    usernamePlaceholder: '遠端 OJ 使用者名稱',
+    password: '密碼',
+    persist: '加密儲存憑據以便會話過期時自動重登',
+    curlLabel: '從瀏覽器複製的 cURL 命令',
+    curlPlaceholder: '在開發者工具中 Copy as cURL 後貼上到此處',
+    cfApiHint: '請在 Codeforces 的 Settings → API 頁面生成 API Key 與 Secret：',
+    cfHandle: 'Codeforces Handle',
+    cfHandlePlaceholder: '例如 tourist',
+    apiKey: 'API Key',
+    apiSecret: 'API Secret',
+    cancel: '取消',
+    submit: '驗證並儲存',
+  },
+  message: {
+    bindSuccess: '{label} 綁定成功',
+    bindFailed: '綁定失敗',
+    checkValid: '{label} 會話有效',
+    checkExpired: '{label} 會話已過期，請重新綁定',
+    checkFailed: '{label} 檢測失敗',
+    syncFull: '全量同步',
+    syncIncremental: '增量同步',
+    syncDone: '{label} {mode}完成，新增/更新 {n} 條記錄',
+    syncFailed: '{label} 同步失敗',
+    unbindSuccess: '已解綁 {label}',
+    unbindFailed: '解綁失敗',
+  },
+}
+
+export default zhTW
