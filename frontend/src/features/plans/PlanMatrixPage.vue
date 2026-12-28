@@ -33,6 +33,7 @@ import type {
   SubmissionItem,
 } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { problemPath } from '@/utils/problemRoute'
 
 const route = useRoute()
 const router = useRouter()
@@ -440,7 +441,7 @@ onMounted(loadMatrix)
                 <NTooltip trigger="hover">
                   <template #trigger>
                     <RouterLink
-                      :to="`/problems/${p.problem_id}`"
+                      :to="problemPath(p.source_label, p.remote_problem_key)"
                       class="block truncate text-[var(--foreground)] hover:underline"
                     >
                       {{ shortProblemKey(p.remote_problem_key) }}
@@ -629,7 +630,7 @@ onMounted(loadMatrix)
               class="sticky left-28 z-10 border-b border-r border-[var(--border)] bg-[var(--background)] px-3 group-hover:bg-[var(--accent)]"
             >
               <RouterLink
-                :to="`/problems/${p.problem_id}`"
+                :to="problemPath(p.source_label, p.remote_problem_key)"
                 class="flex items-center gap-1.5 truncate text-[var(--foreground)] hover:underline"
               >
                 <span class="font-mono text-[11px] text-[var(--muted-foreground)]">
@@ -697,7 +698,14 @@ onMounted(loadMatrix)
           <NButton
             size="tiny"
             type="primary"
-            @click="router.push(`/problems/${drawerTarget.problem.problem_id}`)"
+            @click="
+              router.push(
+                problemPath(
+                  drawerTarget.problem.source_label,
+                  drawerTarget.problem.remote_problem_key,
+                ),
+              )
+            "
           >
             打开题目
           </NButton>

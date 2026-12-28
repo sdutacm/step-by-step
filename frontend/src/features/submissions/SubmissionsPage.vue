@@ -18,6 +18,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import { api, ApiError } from '@/api/client'
 import type { SubmissionFeedItem, SubmissionFeedResponse, SubmissionItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { problemPath } from '@/utils/problemRoute'
 
 const auth = useAuthStore()
 const message = useMessage()
@@ -238,7 +239,7 @@ async function copyCode(code: string) {
                 <div class="flex items-center gap-1.5">
                   <NTag size="tiny">{{ item.source_label }}</NTag>
                   <RouterLink
-                    :to="`/problems/${item.problem_id}`"
+                    :to="problemPath(item.source_label, item.remote_problem_key)"
                     class="truncate font-medium text-[var(--foreground)] hover:underline"
                   >
                     <span class="mr-1 font-mono text-xs text-[var(--muted-foreground)]">

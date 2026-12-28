@@ -110,7 +110,11 @@ async def fetch_and_cache_statement(
         return problem
 
     elapsed_ms = int((time.monotonic() - t0) * 1000)
-    if stmt.title and not problem.title:
+    if stmt.title and (
+        not problem.title
+        or problem.title.startswith(f"{problem.source_label} ")
+        or problem.title == problem.remote_problem_key
+    ):
         problem.title = stmt.title
     problem.time_limit_ms = stmt.time_limit_ms
     problem.memory_limit_kb = stmt.memory_limit_kb

@@ -34,9 +34,10 @@ class StepsSyncSummary:
 
 def normalize_step_problem(source: str, problem_id: str | int) -> NormalizedProblem:
     raw_source = source.strip()
+    lower_source = raw_source.lower()
     raw_pid = str(problem_id).strip()
 
-    if raw_source == "SDUTOJ":
+    if lower_source in ("sdutoj", "sdut"):
         pid = str(int(raw_pid))
         return NormalizedProblem(
             platform="sdut",
@@ -45,21 +46,25 @@ def normalize_step_problem(source: str, problem_id: str | int) -> NormalizedProb
             source_url=f"https://oj.sdutacm.cn/onlinejudge3/problems/{pid}",
         )
 
-    if raw_source == "OpenJudge":
+    if lower_source == "openjudge":
+        if ":" in raw_pid:
+            group, pid = raw_pid.split(":", 1)
+        else:
+            group, pid = "practice", raw_pid
         return NormalizedProblem(
             platform="openjudge",
-            remote_problem_key=f"practice:{raw_pid}",
+            remote_problem_key=f"{group}:{pid}",
             source_label="OpenJudge",
-            source_url=f"http://bailian.openjudge.cn/practice/{raw_pid}/",
+            source_url=f"http://bailian.openjudge.cn/{group}/{pid}/",
         )
 
-    if raw_source in ("CodeForces", "Gym"):
+    if lower_source in ("codeforces", "cf", "gym"):
         match = _CF_ID_RE.match(raw_pid)
         if not match:
             raise ValueError(f"Unsupported {raw_source} problem_id format: {raw_pid!r}")
         contest_id, index = match.group(1), match.group(2).upper()
         key = f"{contest_id}{index}"
-        if raw_source == "Gym" or int(contest_id) >= 100000:
+        if lower_source == "gym" or int(contest_id) >= 100000:
             url = f"https://codeforces.com/gym/{contest_id}/problem/{index}"
             label = "Gym"
         else:

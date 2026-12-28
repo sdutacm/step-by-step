@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NButton, NIcon, NSelect, NTag, useMessage } from 'naive-ui'
 import { Copy, ExternalLink, RefreshCw, Send } from 'lucide-vue-next'
@@ -16,8 +16,8 @@ const auth = useAuthStore()
 const theme = useThemeStore()
 const message = useMessage()
 
-const problemId = computed(() => Number(route.params.problemId))
 const problem = ref<ProblemDetail | null>(null)
+const problemId = computed(() => problem.value?.id ?? (Number(route.params.problemId) || 0))
 const languages = ref<LanguageOption[]>([])
 const submissions = ref<SubmissionItem[]>([])
 const loading = ref(false)
@@ -55,13 +55,23 @@ function closeSse() {
 
 async function loadAll() {
   loading.value = true
+  problem.value = null
+  liveStatus.value = null
+  closeSse()
   try {
-    const prob = await api.get<ProblemDetail>(`/problems/${problemId.value}`)
+    const sourceParam = typeof route.params.source === 'string' ? route.params.source : ''
+    const remoteIdParam = typeof route.params.remoteId === 'string' ? route.params.remoteId : ''
+    const prob =
+      sourceParam && remoteIdParam
+        ? await api.get<ProblemDetail>(
+            `/problems/by-key/${encodeURIComponent(sourceParam)}/${encodeURIComponent(remoteIdParam)}`,
+          )
+        : await api.get<ProblemDetail>(`/problems/${Number(route.params.problemId)}`)
     problem.value = prob
     const [subs, langs] = await Promise.all([
-      api.get<SubmissionItem[]>(`/submissions?problem_id=${problemId.value}&limit=20`),
+      api.get<SubmissionItem[]>(`/submissions?problem_id=${prob.id}&limit=20`),
       prob.supports_direct_submit
-        ? api.get<LanguageOption[]>(`/problems/${problemId.value}/languages`).catch(() => [])
+        ? api.get<LanguageOption[]>(`/problems/${prob.id}/languages`).catch(() => [])
         : Promise.resolve([]),
     ])
     submissions.value = subs
@@ -169,6 +179,12 @@ async function copyText(text: string) {
 }
 
 onMounted(loadAll)
+watch(
+  () => [route.params.source, route.params.remoteId, route.params.problemId],
+  () => {
+    loadAll()
+  },
+)
 onBeforeUnmount(closeSse)
 </script>
 

@@ -14,6 +14,7 @@ from app.api.schemas.problems import (
     SampleCaseSchema,
 )
 from app.core.errors import AppError
+from app.db.base import utcnow
 from app.db.models import OrgMembership, Problem, User
 from app.db.session import async_session_factory, get_db
 from app.services.problem_statement import fetch_and_cache_statement
@@ -22,6 +23,7 @@ from app.services.remote_factory import (
     default_adapter_factory,
     problem_to_ref,
 )
+from app.services.steps_sync import normalize_step_problem
 from remote.exceptions import RemoteError
 from remote.models import Capability, Platform
 from remote.registry import default_registry
@@ -75,6 +77,58 @@ def _problem_to_response(prob: Problem) -> ProblemDetailResponse:
         statement_fetched_at=prob.statement_fetched_at,
         statement=statement,
     )
+
+
+@router.get("/by-key/{source}/{remote_id:path}", response_model=ProblemDetailResponse)
+async def get_or_create_problem_by_key(
+    source: str,
+    remote_id: str,
+    _user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    adapter_factory: Annotated[AdapterFactory, Depends(get_adapter_factory)],
+    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
+    auto_fetch: bool = Query(default=True),
+) -> ProblemDetailResponse:
+    try:
+        norm = normalize_step_problem(source, remote_id)
+    except ValueError as exc:
+        raise AppError(400, "INVALID_PROBLEM_KEY", f"无法识别的题目编号：{exc}") from exc
+
+    prob = (
+        await db.execute(
+            select(Problem).where(
+                Problem.platform == norm.platform,
+                Problem.remote_problem_key == norm.remote_problem_key,
+            )
+        )
+    ).scalar_one_or_none()
+
+    if prob is None:
+        now = utcnow()
+        fallback_title = f"{norm.source_label} {remote_id.strip()}"
+        prob = Problem(
+            platform=norm.platform,
+            remote_problem_key=norm.remote_problem_key,
+            source_label=norm.source_label,
+            title=fallback_title,
+            source_url=norm.source_url,
+            statement_status="pending",
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(prob)
+        await db.commit()
+        await db.refresh(prob)
+
+    if auto_fetch and prob.statement_status == "pending":
+        prob = await fetch_and_cache_statement(
+            db,
+            prob,
+            session_factory=session_factory,
+            adapter_factory=adapter_factory,
+        )
+
+    return _problem_to_response(prob)
 
 
 @router.get("/{problem_id}", response_model=ProblemDetailResponse)

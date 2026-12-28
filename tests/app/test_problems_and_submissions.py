@@ -160,6 +160,15 @@ async def test_problem_statement_fetch_sanitize_and_languages(
     assert langs.status_code == 200
     assert [lang["id"] for lang in langs.json()] == ["C++", "Python3"]
 
+    # Opening an unseeded problem by key auto-creates it in DB and fetches statement
+    by_key = await full_api_client.get("/api/v1/problems/by-key/SDUTOJ/1005")
+    assert by_key.status_code == 200
+    bk_data = by_key.json()
+    assert bk_data["platform"] == "sdut"
+    assert bk_data["remote_problem_key"] == "1005"
+    assert bk_data["statement_status"] == "ready"
+    assert bk_data["title"] == "A+B Problem"
+
 
 async def test_submit_poll_sse_and_code_visibility_rbac(
     full_api_client: httpx.AsyncClient,

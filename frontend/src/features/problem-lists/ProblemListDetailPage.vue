@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import { api, ApiError } from '@/api/client'
 import type { ProblemListDetail, ProblemListItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { problemPath } from '@/utils/problemRoute'
 
 const route = useRoute()
 const router = useRouter()
@@ -205,7 +206,7 @@ onMounted(loadDetail)
               </td>
               <td class="px-2 py-2">
                 <RouterLink
-                  :to="`/problems/${item.problem_id}`"
+                  :to="problemPath(item.source_label, item.remote_problem_key)"
                   class="font-medium text-[var(--foreground)] hover:underline"
                 >
                   {{ item.title }}
