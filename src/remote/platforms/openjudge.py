@@ -23,6 +23,8 @@ from remote.models import (
     PasswordCredentials,
     Platform,
     ProblemRef,
+    ProblemStatement,
+    SampleCase,
     SessionKey,
     SessionState,
     SubmissionReceipt,
@@ -178,7 +180,12 @@ class OpenJudgeAdapter(BaseAdapter):
 
     platform = Platform.OPENJUDGE
     capabilities = frozenset(
-        {Capability.PASSWORD_LOGIN, Capability.COOKIE_IMPORT, Capability.DIRECT_SUBMIT}
+        {
+            Capability.PASSWORD_LOGIN,
+            Capability.COOKIE_IMPORT,
+            Capability.DIRECT_SUBMIT,
+            Capability.FETCH_PROBLEM,
+        }
     )
 
     async def _do_login(self, key: SessionKey, credentials: Credentials) -> SessionState:
@@ -379,3 +386,86 @@ class OpenJudgeAdapter(BaseAdapter):
         problem: ProblemRef | None = None,
     ) -> list[LanguageOption]:
         return list(_OPENJUDGE_LANGUAGES)
+
+    async def _do_fetch_problem(
+        self,
+        state: SessionState | None,
+        problem: ProblemRef,
+    ) -> ProblemStatement:
+        assert isinstance(problem, OpenJudgeProblemRef)
+        url = f"{_OPENJUDGE_BASE}/{problem.group}/{problem.problem_id}/"
+        resp = await self._http.get(
+            url,
+            cookies=state.cookies if state else None,
+            headers=state.headers if state else None,
+        )
+        if resp.status_code == 404:
+            raise ProblemNotFoundError(
+                f"OpenJudge problem {problem.group}/{problem.problem_id} not found",
+                platform=self.platform,
+            )
+        soup = BeautifulSoup(resp.text, "lxml")
+        h2 = soup.select_one(".problem-title h2, #pageTitle h2, h2")
+        title = h2.get_text(strip=True) if h2 else problem.problem_id
+        # Strip leading "1753:" prefix if present
+        title = re.sub(r"^[A-Za-z0-9_-]+\s*[:：]\s*", "", title)
+
+        time_limit_ms: int | None = None
+        memory_limit_kb: int | None = None
+        params_dl = soup.select_one("dl.problem-params")
+        if params_dl:
+            dts = params_dl.find_all("dt")
+            dds = params_dl.find_all("dd")
+            for dt, dd in zip(dts, dds, strict=False):
+                label = dt.get_text(strip=True)
+                val = dd.get_text(strip=True)
+                if "时间" in label or "Time" in label:
+                    time_limit_ms = _parse_metric(val)
+                elif "内存" in label or "Memory" in label:
+                    memory_limit_kb = _parse_metric(val)
+
+        sections: dict[str, str] = {}
+        content_dl = soup.select_one("dl.problem-content")
+        if content_dl:
+            dts = content_dl.find_all("dt", recursive=False)
+            dds = content_dl.find_all("dd", recursive=False)
+            for dt, dd in zip(dts, dds, strict=False):
+                key = dt.get_text(strip=True).lower()
+                sections[key] = dd.decode_contents()
+
+        sample_in = ""
+        sample_out = ""
+        description_html = ""
+        input_html = ""
+        output_html = ""
+        hint_html = ""
+        for k, html in sections.items():
+            if "描述" in k or "description" in k:
+                description_html = html
+            elif "样例输入" in k or "sample input" in k:
+                sample_in = BeautifulSoup(html, "lxml").get_text("\n")
+            elif "样例输出" in k or "sample output" in k:
+                sample_out = BeautifulSoup(html, "lxml").get_text("\n")
+            elif "输入" in k or "input" in k:
+                input_html = html
+            elif "输出" in k or "output" in k:
+                output_html = html
+            elif "提示" in k or "hint" in k:
+                hint_html = html
+
+        samples = (
+            [SampleCase(input=sample_in, output=sample_out)] if (sample_in or sample_out) else []
+        )
+        return ProblemStatement(
+            platform=self.platform,
+            problem=problem,
+            title=title,
+            time_limit_ms=time_limit_ms,
+            memory_limit_kb=memory_limit_kb,
+            description_html=description_html,
+            input_html=input_html,
+            output_html=output_html,
+            samples=samples,
+            hint_html=hint_html,
+            source_url=url,
+        )

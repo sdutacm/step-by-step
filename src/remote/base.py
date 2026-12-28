@@ -26,6 +26,7 @@ from remote.models import (
     LanguageOption,
     Platform,
     ProblemRef,
+    ProblemStatement,
     SessionKey,
     SessionState,
     SubmissionReceipt,
@@ -294,6 +295,30 @@ class BaseAdapter(ABC):
             lambda state: self._do_list_languages(state, problem=problem),
         )
 
+    async def fetch_problem(
+        self,
+        problem: ProblemRef,
+        *,
+        user_id: str | None = None,
+    ) -> ProblemStatement:
+        if Capability.FETCH_PROBLEM not in self.capabilities:
+            raise UnsupportedOperationError(
+                "Fetching problem statement is not supported on this platform",
+                platform=self.platform,
+            )
+        if problem.platform != self.platform:
+            raise SubmitError(
+                f"Problem platform {problem.platform.value!r} does not match adapter "
+                f"{self.platform.value!r}",
+                platform=self.platform,
+            )
+        if user_id is None:
+            return await self._do_fetch_problem(None, problem)
+        return await self._run_with_session(
+            user_id,
+            lambda state: self._do_fetch_problem(state, problem),
+        )
+
     async def wait_for_verdict(
         self,
         user_id: str,
@@ -384,3 +409,13 @@ class BaseAdapter(ABC):
         *,
         problem: ProblemRef | None = None,
     ) -> list[LanguageOption]: ...
+
+    async def _do_fetch_problem(
+        self,
+        state: SessionState | None,
+        problem: ProblemRef,
+    ) -> ProblemStatement:
+        raise UnsupportedOperationError(
+            "Fetching problem statement is not implemented for this platform",
+            platform=self.platform,
+        )

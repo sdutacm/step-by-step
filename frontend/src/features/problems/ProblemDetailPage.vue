@@ -1,0 +1,444 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { NButton, NIcon, NSelect, NTag, useMessage } from 'naive-ui'
+import { Copy, ExternalLink, RefreshCw, Send } from 'lucide-vue-next'
+import CodeEditor from '@/components/ui/CodeEditor.vue'
+import { api, ApiError } from '@/api/client'
+import type { LanguageOption, ProblemDetail, SubmissionItem } from '@/api/types'
+import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const theme = useThemeStore()
+const message = useMessage()
+
+const problemId = computed(() => Number(route.params.problemId))
+const problem = ref<ProblemDetail | null>(null)
+const languages = ref<LanguageOption[]>([])
+const submissions = ref<SubmissionItem[]>([])
+const loading = ref(false)
+const refreshing = ref(false)
+const syncingRemote = ref(false)
+
+const selectedLang = ref<string>('')
+const code = ref('')
+const submitting = ref(false)
+const liveStatus = ref<{
+  submission_id: number
+  verdict: string
+  raw_verdict: string
+  time_ms: number | null
+  memory_kb: number | null
+  compile_info: string | null
+  is_final: boolean
+} | null>(null)
+
+let activeEventSource: EventSource | null = null
+
+const isBound = computed(() => {
+  if (!problem.value) return false
+  return (auth.user?.remote_bindings ?? []).some(
+    (b) => b.platform === problem.value!.platform && b.is_valid,
+  )
+})
+
+function closeSse() {
+  if (activeEventSource) {
+    activeEventSource.close()
+    activeEventSource = null
+  }
+}
+
+async function loadAll() {
+  loading.value = true
+  try {
+    const prob = await api.get<ProblemDetail>(`/problems/${problemId.value}`)
+    problem.value = prob
+    const [subs, langs] = await Promise.all([
+      api.get<SubmissionItem[]>(`/submissions?problem_id=${problemId.value}&limit=20`),
+      prob.supports_direct_submit
+        ? api.get<LanguageOption[]>(`/problems/${problemId.value}/languages`).catch(() => [])
+        : Promise.resolve([]),
+    ])
+    submissions.value = subs
+    languages.value = langs
+
+    const savedLang = localStorage.getItem(`sbs_lang_${prob.platform}`)
+    if (savedLang && langs.some((l) => l.id === savedLang)) {
+      selectedLang.value = savedLang
+    } else if (langs.length > 0) {
+      selectedLang.value = langs[0].id
+    }
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '加载题目失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleRefreshStatement() {
+  refreshing.value = true
+  try {
+    problem.value = await api.post<ProblemDetail>(
+      `/problems/${problemId.value}/refresh-statement`,
+    )
+    message.success('已刷新题面缓存')
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '刷新题面失败')
+  } finally {
+    refreshing.value = false
+  }
+}
+
+async function handleSubmit() {
+  if (!problem.value || !selectedLang.value || !code.value.trim()) {
+    message.warning('请选择语言并输入代码')
+    return
+  }
+  localStorage.setItem(`sbs_lang_${problem.value.platform}`, selectedLang.value)
+  submitting.value = true
+  closeSse()
+  try {
+    const sub = await api.post<SubmissionItem>('/submissions', {
+      problem_id: problem.value.id,
+      language_id: selectedLang.value,
+      code: code.value,
+    })
+    liveStatus.value = {
+      submission_id: sub.id,
+      verdict: sub.verdict,
+      raw_verdict: sub.raw_verdict,
+      time_ms: sub.time_ms,
+      memory_kb: sub.memory_kb,
+      compile_info: sub.compile_info,
+      is_final: false,
+    }
+
+    const es = new EventSource(`/api/v1/submissions/${sub.id}/events`, {
+      withCredentials: true,
+    })
+    activeEventSource = es
+    es.addEventListener('status', (ev) => {
+      try {
+        liveStatus.value = JSON.parse((ev as MessageEvent).data)
+      } catch {
+        // ignore
+      }
+    })
+    es.addEventListener('done', async () => {
+      closeSse()
+      submissions.value = await api.get<SubmissionItem[]>(
+        `/submissions?problem_id=${problemId.value}&limit=20`,
+      )
+    })
+    es.onerror = () => {
+      closeSse()
+    }
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '提交失败')
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function handleSyncRemote() {
+  if (!problem.value) return
+  syncingRemote.value = true
+  try {
+    const res = await api.post<{ synced_submissions: number }>(
+      `/remote/bindings/${problem.value.platform}/sync`,
+    )
+    message.success(`同步完成，更新 ${res.synced_submissions} 条记录`)
+    submissions.value = await api.get<SubmissionItem[]>(
+      `/submissions?problem_id=${problemId.value}&limit=20`,
+    )
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '同步失败')
+  } finally {
+    syncingRemote.value = false
+  }
+}
+
+async function copyText(text: string) {
+  await navigator.clipboard.writeText(text)
+  message.success('已复制')
+}
+
+onMounted(loadAll)
+onBeforeUnmount(closeSse)
+</script>
+
+<template>
+  <div class="flex h-full flex-col overflow-hidden">
+    <!-- Top Header -->
+    <header
+      class="flex items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--background)] px-5 py-3"
+    >
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <NTag size="tiny">{{ problem?.source_label || '...' }}</NTag>
+          <span class="font-mono text-xs text-[var(--muted-foreground)]">
+            {{ problem?.remote_problem_key.replace(/^practice:/, '') }}
+          </span>
+          <h1 class="truncate text-base font-semibold text-[var(--foreground)]">
+            {{ problem?.title || '加载中...' }}
+          </h1>
+        </div>
+        <div
+          v-if="problem?.time_limit_ms || problem?.memory_limit_kb"
+          class="mt-0.5 flex gap-3 text-xs tabular-nums text-[var(--muted-foreground)]"
+        >
+          <span v-if="problem.time_limit_ms">时间限制 {{ problem.time_limit_ms }} ms</span>
+          <span v-if="problem.memory_limit_kb">内存限制 {{ problem.memory_limit_kb }} KB</span>
+        </div>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-2">
+        <NButton
+          v-if="auth.isCurrentOrgAdmin"
+          size="small"
+          quaternary
+          :loading="refreshing"
+          @click="handleRefreshStatement"
+        >
+          <template #icon><NIcon :size="14"><RefreshCw /></NIcon></template>
+          刷新题面
+        </NButton>
+        <a
+          v-if="problem?.source_url"
+          :href="problem.source_url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--accent)]"
+        >
+          <span>原题链接</span>
+          <NIcon :size="12"><ExternalLink /></NIcon>
+        </a>
+      </div>
+    </header>
+
+    <!-- Split Workspace: Statement (Left) + Submit & History (Right) -->
+    <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <!-- Left: Problem Statement -->
+      <section class="min-h-0 flex-1 overflow-y-auto border-b border-[var(--border)] px-6 py-5 lg:w-[55%] lg:border-b-0 lg:border-r">
+        <div v-if="loading" class="py-12 text-center text-xs text-[var(--muted-foreground)]">
+          正在加载与抓取题面...
+        </div>
+
+        <template v-else-if="problem?.statement && problem.statement_status === 'ready'">
+          <div v-if="problem.statement.description_html" class="mb-5">
+            <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+              题目描述
+            </h2>
+            <div class="statement-prose" v-html="problem.statement.description_html" />
+          </div>
+
+          <div v-if="problem.statement.input_html" class="mb-5">
+            <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+              输入格式
+            </h2>
+            <div class="statement-prose" v-html="problem.statement.input_html" />
+          </div>
+
+          <div v-if="problem.statement.output_html" class="mb-5">
+            <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+              输出格式
+            </h2>
+            <div class="statement-prose" v-html="problem.statement.output_html" />
+          </div>
+
+          <div v-if="problem.statement.samples.length > 0" class="mb-5 space-y-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+              样例
+            </h2>
+            <div
+              v-for="(s, idx) in problem.statement.samples"
+              :key="idx"
+              class="grid gap-3 md:grid-cols-2"
+            >
+              <div class="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--sidebar)]">
+                <div class="flex items-center justify-between border-b border-[var(--border)] px-3 py-1.5 text-[11px] text-[var(--muted-foreground)]">
+                  <span>输入 #{{ idx + 1 }}</span>
+                  <button type="button" class="hover:text-[var(--foreground)]" @click="copyText(s.input)">
+                    <NIcon :size="12"><Copy /></NIcon>
+                  </button>
+                </div>
+                <pre class="overflow-x-auto p-3 font-mono text-xs">{{ s.input }}</pre>
+              </div>
+              <div class="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--sidebar)]">
+                <div class="flex items-center justify-between border-b border-[var(--border)] px-3 py-1.5 text-[11px] text-[var(--muted-foreground)]">
+                  <span>输出 #{{ idx + 1 }}</span>
+                  <button type="button" class="hover:text-[var(--foreground)]" @click="copyText(s.output)">
+                    <NIcon :size="12"><Copy /></NIcon>
+                  </button>
+                </div>
+                <pre class="overflow-x-auto p-3 font-mono text-xs">{{ s.output }}</pre>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="problem.statement.hint_html" class="mb-4">
+            <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+              提示
+            </h2>
+            <div class="statement-prose" v-html="problem.statement.hint_html" />
+          </div>
+        </template>
+
+        <div
+          v-else
+          class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--sidebar)] p-5 text-xs text-[var(--muted-foreground)]"
+        >
+          <p class="font-medium text-[var(--foreground)]">未能自动抓取该题的站内题面</p>
+          <p v-if="problem?.statement_error" class="mt-1">{{ problem.statement_error }}</p>
+          <p class="mt-1">你可以直接点击右上角「原题链接」前往原 OJ 阅读题面，随后回到本站提交或同步结果。</p>
+        </div>
+      </section>
+
+      <!-- Right: Editor / Track-only + Submissions -->
+      <section class="flex min-h-0 flex-col lg:w-[45%]">
+        <template v-if="problem?.supports_direct_submit">
+          <!-- Editor Toolbar -->
+          <div
+            class="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--sidebar)] px-4 py-2"
+          >
+            <NSelect
+              v-model:value="selectedLang"
+              size="small"
+              placeholder="选择语言"
+              class="w-48"
+              :options="languages.map((l) => ({ label: l.name, value: l.id }))"
+            />
+            <div class="flex items-center gap-2">
+              <NButton
+                v-if="!isBound"
+                size="small"
+                type="warning"
+                secondary
+                @click="router.push('/bindings')"
+              >
+                先绑定 {{ problem.source_label }}
+              </NButton>
+              <NButton
+                type="primary"
+                size="small"
+                :loading="submitting"
+                :disabled="!isBound"
+                @click="handleSubmit"
+              >
+                <template #icon><NIcon :size="14"><Send /></NIcon></template>
+                提交代码
+              </NButton>
+            </div>
+          </div>
+
+          <!-- CodeMirror 6 -->
+          <div class="min-h-[260px] flex-1 overflow-hidden border-b border-[var(--border)]">
+            <CodeEditor
+              v-model="code"
+              :language="selectedLang"
+              :dark="theme.isDark"
+              @submit="handleSubmit"
+            />
+          </div>
+
+          <!-- Live SSE Status Bar -->
+          <div
+            v-if="liveStatus"
+            class="border-b border-[var(--border)] px-4 py-2.5 text-xs"
+            :class="
+              liveStatus.verdict === 'AC'
+                ? 'bg-[var(--success-subtle)] text-[var(--success)]'
+                : liveStatus.is_final
+                  ? 'bg-[var(--destructive-subtle)] text-[var(--destructive)]'
+                  : 'bg-[var(--warning-subtle)] text-[var(--warning)]'
+            "
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-medium">
+                {{ liveStatus.verdict }}
+                <span v-if="liveStatus.raw_verdict" class="font-normal opacity-80">
+                  ({{ liveStatus.raw_verdict }})
+                </span>
+              </span>
+              <span class="tabular-nums">
+                <template v-if="liveStatus.time_ms !== null">{{ liveStatus.time_ms }} ms</template>
+                <template v-if="liveStatus.memory_kb !== null"> · {{ liveStatus.memory_kb }} KB</template>
+              </span>
+            </div>
+            <pre
+              v-if="liveStatus.compile_info"
+              class="mt-1.5 max-h-24 overflow-auto whitespace-pre-wrap font-mono text-[11px]"
+            >{{ liveStatus.compile_info }}</pre>
+          </div>
+        </template>
+
+        <!-- TRACK_ONLY Card (Codeforces / Gym) -->
+        <div
+          v-else-if="problem"
+          class="border-b border-[var(--border)] bg-[var(--sidebar)] p-5"
+        >
+          <p class="text-sm font-medium text-[var(--foreground)]">
+            {{ problem.source_label }} 需在原站提交
+          </p>
+          <p class="mt-1 text-xs text-[var(--muted-foreground)]">
+            在原 OJ 提交通过后，点击「同步提交记录」或等待定时同步，进度将自动计入计划大表格。
+          </p>
+          <div class="mt-3 flex items-center gap-2">
+            <a
+              :href="problem.source_url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--primary)] px-3 py-1.5 text-xs font-medium text-[var(--primary-foreground)]"
+            >
+              前往 {{ problem.source_label }} 提交
+            </a>
+            <NButton size="small" :loading="syncingRemote" @click="handleSyncRemote">
+              同步提交记录
+            </NButton>
+          </div>
+        </div>
+
+        <!-- My Recent Submissions -->
+        <div class="h-48 shrink-0 overflow-y-auto px-4 py-3">
+          <div class="mb-2 text-xs font-medium text-[var(--muted-foreground)]">
+            我的提交记录（{{ submissions.length }}）
+          </div>
+          <div v-if="submissions.length === 0" class="py-4 text-center text-xs text-[var(--muted-foreground)]">
+            暂无提交记录
+          </div>
+          <div v-else class="space-y-1.5">
+            <div
+              v-for="sub in submissions"
+              :key="sub.id"
+              class="flex items-center justify-between rounded-[var(--radius-inset)] border border-[var(--border)] px-2.5 py-1.5 text-xs"
+            >
+              <div class="flex items-center gap-2">
+                <NTag
+                  size="tiny"
+                  :type="
+                    sub.verdict === 'AC'
+                      ? 'success'
+                      : sub.verdict === 'PENDING' || sub.verdict === 'JUDGING'
+                        ? 'warning'
+                        : 'error'
+                  "
+                >
+                  {{ sub.verdict }}
+                </NTag>
+                <span class="text-[var(--muted-foreground)]">{{ sub.language || '—' }}</span>
+              </div>
+              <div class="flex items-center gap-3 tabular-nums text-[11px] text-[var(--muted-foreground)]">
+                <span v-if="sub.time_ms !== null">{{ sub.time_ms }} ms</span>
+                <span>{{ new Date(sub.submitted_at).toLocaleString() }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</template>

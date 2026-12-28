@@ -19,6 +19,8 @@ from remote.models import (
     PasswordCredentials,
     Platform,
     ProblemRef,
+    ProblemStatement,
+    SampleCase,
     SDUTProblemRef,
     SessionKey,
     SessionState,
@@ -98,7 +100,12 @@ class SDUTAdapter(BaseAdapter):
 
     platform = Platform.SDUT
     capabilities = frozenset(
-        {Capability.PASSWORD_LOGIN, Capability.COOKIE_IMPORT, Capability.DIRECT_SUBMIT}
+        {
+            Capability.PASSWORD_LOGIN,
+            Capability.COOKIE_IMPORT,
+            Capability.DIRECT_SUBMIT,
+            Capability.FETCH_PROBLEM,
+        }
     )
 
     async def _ensure_csrf(self, cookies: dict[str, str]) -> str:
@@ -182,6 +189,10 @@ class SDUTAdapter(BaseAdapter):
         extra: dict[str, Any] = {}
         if data.get("userId") is not None:
             extra["sdut_user_id"] = int(data["userId"])
+        if data.get("nickname"):
+            extra["nickname"] = str(data["nickname"])
+        if data.get("avatar"):
+            extra["avatar"] = str(data["avatar"])
 
         return SessionState(
             key=key,
@@ -207,6 +218,10 @@ class SDUTAdapter(BaseAdapter):
         if isinstance(data, dict) and data.get("userId") is not None:
             state.handle = data.get("username") or state.handle
             state.extra["sdut_user_id"] = int(data["userId"])
+            if data.get("nickname"):
+                state.extra["nickname"] = str(data["nickname"])
+            if data.get("avatar"):
+                state.extra["avatar"] = str(data["avatar"])
             return True
         return False
 
@@ -366,3 +381,50 @@ class SDUTAdapter(BaseAdapter):
             for item in body["data"]
             if item.get("language")
         ]
+
+    async def _do_fetch_problem(
+        self,
+        state: SessionState | None,
+        problem: ProblemRef,
+    ) -> ProblemStatement:
+        assert isinstance(problem, SDUTProblemRef)
+        cookies = dict(state.cookies) if state is not None else {}
+        body = await self._api_post(
+            "getProblemDetail",
+            {"problemId": problem.problem_id},
+            cookies=cookies,
+            retry=True,
+        )
+        if not body.get("success") or not isinstance(body.get("data"), dict):
+            raise ProblemNotFoundError(
+                f"SDUT problem {problem.problem_id} not found",
+                platform=self.platform,
+                detail=str(body.get("msg") or ""),
+            )
+        data = body["data"]
+        samples: list[SampleCase] = []
+        raw_samples = data.get("samples")
+        if isinstance(raw_samples, list):
+            for s in raw_samples:
+                if isinstance(s, dict):
+                    samples.append(
+                        SampleCase(
+                            input=str(s.get("in") or s.get("input") or ""),
+                            output=str(s.get("out") or s.get("output") or ""),
+                        )
+                    )
+        return ProblemStatement(
+            platform=self.platform,
+            problem=problem,
+            title=str(data.get("title") or problem.problem_id),
+            time_limit_ms=int(data["timeLimit"]) if data.get("timeLimit") is not None else None,
+            memory_limit_kb=(
+                int(data["memoryLimit"]) if data.get("memoryLimit") is not None else None
+            ),
+            description_html=str(data.get("description") or ""),
+            input_html=str(data.get("input") or ""),
+            output_html=str(data.get("output") or ""),
+            samples=samples,
+            hint_html=str(data.get("hint") or ""),
+            source_url=f"{_SDUT_BASE}/problems/{problem.problem_id}",
+        )

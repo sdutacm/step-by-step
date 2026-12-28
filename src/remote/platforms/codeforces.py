@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import string
 import time
@@ -8,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx2
+from bs4 import BeautifulSoup
 
 from remote.base import BaseAdapter
 from remote.config import PlatformConfig
@@ -28,6 +30,8 @@ from remote.models import (
     LanguageOption,
     Platform,
     ProblemRef,
+    ProblemStatement,
+    SampleCase,
     SessionKey,
     SessionState,
     SubmissionResult,
@@ -155,7 +159,7 @@ class CodeforcesAdapter(BaseAdapter):
     """Codeforces / Gym TRACK_ONLY adapter using mandatory signed API requests."""
 
     platform = Platform.CODEFORCES
-    capabilities = frozenset({Capability.TRACK_ONLY})
+    capabilities = frozenset({Capability.TRACK_ONLY, Capability.FETCH_PROBLEM})
 
     def __init__(
         self,
@@ -395,3 +399,97 @@ class CodeforcesAdapter(BaseAdapter):
         problem: ProblemRef | None = None,
     ) -> list[LanguageOption]:
         return list(_CF_LANGUAGES)
+
+    async def _do_fetch_problem(
+        self,
+        state: SessionState | None,
+        problem: ProblemRef,
+    ) -> ProblemStatement:
+        assert isinstance(problem, CodeforcesProblemRef)
+        if problem.contest_id >= 100000:
+            url = f"https://codeforces.com/gym/{problem.contest_id}/problem/{problem.index}"
+        else:
+            url = (
+                f"https://codeforces.com/problemset/problem/{problem.contest_id}/{problem.index}"
+            )
+        resp = await self._http.get(
+            url,
+            cookies=state.cookies if state else None,
+            headers=state.headers if state else None,
+        )
+        soup = BeautifulSoup(resp.text, "lxml")
+        stmt = soup.select_one("div.problem-statement")
+        if stmt is None:
+            prob_code = f"{problem.contest_id}{problem.index}"
+            raise ParseError(
+                f"Could not parse Codeforces problem statement for {prob_code}",
+                platform=self.platform,
+            )
+
+        title_el = stmt.select_one(".header .title")
+        fallback_title = f"{problem.contest_id}{problem.index}"
+        title = title_el.get_text(strip=True) if title_el else fallback_title
+        title = re.sub(r"^[A-Za-z0-9]+\.\s*", "", title)
+
+        time_limit_ms: int | None = None
+        tl_el = stmt.select_one(".header .time-limit")
+        if tl_el:
+            m_tl = re.search(r"([\d.]+)\s*second", tl_el.get_text(" ", strip=True), re.IGNORECASE)
+            if m_tl:
+                time_limit_ms = int(float(m_tl.group(1)) * 1000)
+
+        memory_limit_kb: int | None = None
+        ml_el = stmt.select_one(".header .memory-limit")
+        if ml_el:
+            m_ml = re.search(r"(\d+)\s*megabyte", ml_el.get_text(" ", strip=True), re.IGNORECASE)
+            if m_ml:
+                memory_limit_kb = int(m_ml.group(1)) * 1024
+
+        # Description is the direct child div after .header without a known class
+        description_parts: list[str] = []
+        input_html = ""
+        output_html = ""
+        hint_html = ""
+        for child in stmt.find_all("div", recursive=False):
+            classes = set(child.get("class") or [])
+            if "header" in classes or "sample-tests" in classes:
+                continue
+            if "input-specification" in classes:
+                for sec_title in child.select(".section-title"):
+                    sec_title.decompose()
+                input_html = child.decode_contents()
+            elif "output-specification" in classes:
+                for sec_title in child.select(".section-title"):
+                    sec_title.decompose()
+                output_html = child.decode_contents()
+            elif "note" in classes:
+                for sec_title in child.select(".section-title"):
+                    sec_title.decompose()
+                hint_html = child.decode_contents()
+            else:
+                description_parts.append(child.decode_contents())
+
+        samples: list[SampleCase] = []
+        inputs = stmt.select(".sample-tests .input pre")
+        outputs = stmt.select(".sample-tests .output pre")
+        for inp, out in zip(inputs, outputs, strict=False):
+            samples.append(
+                SampleCase(
+                    input=inp.get_text("\n").strip(),
+                    output=out.get_text("\n").strip(),
+                )
+            )
+
+        return ProblemStatement(
+            platform=self.platform,
+            problem=problem,
+            title=title,
+            time_limit_ms=time_limit_ms,
+            memory_limit_kb=memory_limit_kb,
+            description_html="\n".join(description_parts),
+            input_html=input_html,
+            output_html=output_html,
+            samples=samples,
+            hint_html=hint_html,
+            source_url=url,
+        )

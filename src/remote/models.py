@@ -29,6 +29,7 @@ class Capability(StrEnum):
     COOKIE_IMPORT = "cookie_import"
     DIRECT_SUBMIT = "direct_submit"
     TRACK_ONLY = "track_only"
+    FETCH_PROBLEM = "fetch_problem"
 
 
 class Verdict(StrEnum):
@@ -169,6 +170,26 @@ class SubmissionReceipt(BaseModel):
     problem: ProblemRef
     submitted_at: datetime = Field(default_factory=utcnow)
     url: str | None = None
+
+
+class SampleCase(BaseModel):
+    input: str = ""
+    output: str = ""
+
+
+class ProblemStatement(BaseModel):
+    platform: Platform
+    problem: ProblemRef
+    title: str
+    time_limit_ms: int | None = None
+    memory_limit_kb: int | None = None
+    description_html: str = ""
+    input_html: str = ""
+    output_html: str = ""
+    samples: list[SampleCase] = Field(default_factory=list)
+    hint_html: str = ""
+    source_url: str
+    fetched_at: datetime = Field(default_factory=utcnow)
 
 
 class SubmissionResult(BaseModel):

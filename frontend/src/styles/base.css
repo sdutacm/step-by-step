@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Problem statement sanitized HTML typography */
+.statement-prose {
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.statement-prose p {
+  margin: 0.5rem 0;
+}
+.statement-prose pre,
+.statement-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+}
+.statement-prose pre {
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+.statement-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+.statement-prose table {
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+}
+.statement-prose th,
+.statement-prose td {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+}

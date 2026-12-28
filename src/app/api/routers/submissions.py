@@ -1,0 +1,219 @@
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.api.deps import get_current_user
+from app.api.routers.problems import get_adapter_factory, get_session_factory
+from app.api.schemas.problems import SubmissionCreateRequest, SubmissionResponse
+from app.core.errors import AppError
+from app.db.models import OrgMembership, Problem, Submission, User
+from app.db.session import get_db
+from app.services.judge import _status_payload, event_bus, format_sse, submit_code
+from app.services.remote_factory import AdapterFactory
+from remote.models import Verdict
+
+router = APIRouter(prefix="/submissions", tags=["submissions"])
+
+
+async def _can_view_user_code(db: AsyncSession, viewer: User, target_user_id: int) -> bool:
+    if viewer.is_superadmin or viewer.id == target_user_id:
+        return True
+    admin_org_ids = (
+        await db.execute(
+            select(OrgMembership.org_id).where(
+                OrgMembership.user_id == viewer.id,
+                OrgMembership.role == "org_admin",
+                OrgMembership.status == "active",
+            )
+        )
+    ).scalars().all()
+    if not admin_org_ids:
+        return False
+    shared = (
+        await db.execute(
+            select(OrgMembership.id).where(
+                OrgMembership.org_id.in_(admin_org_ids),
+                OrgMembership.user_id == target_user_id,
+                OrgMembership.status == "active",
+            )
+        )
+    ).first()
+    return shared is not None
+
+
+def _sub_to_response(sub: Submission, *, include_code: bool) -> SubmissionResponse:
+    return SubmissionResponse(
+        id=sub.id,
+        user_id=sub.user_id,
+        problem_id=sub.problem_id,
+        platform=sub.platform,
+        remote_run_id=sub.remote_run_id,
+        source=sub.source,
+        verdict=sub.verdict,
+        raw_verdict=sub.raw_verdict,
+        language=sub.language,
+        time_ms=sub.time_ms,
+        memory_kb=sub.memory_kb,
+        compile_info=sub.compile_info,
+        remote_url=sub.remote_url,
+        submitted_at=sub.submitted_at,
+        can_view_code=include_code and sub.code is not None,
+        code=sub.code if include_code else None,
+    )
+
+
+@router.post("", response_model=SubmissionResponse, status_code=201)
+async def create_submission(
+    payload: SubmissionCreateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    adapter_factory: Annotated[AdapterFactory, Depends(get_adapter_factory)],
+    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
+) -> SubmissionResponse:
+    problem = (
+        await db.execute(select(Problem).where(Problem.id == payload.problem_id))
+    ).scalar_one_or_none()
+    if problem is None:
+        raise AppError(404, "PROBLEM_NOT_FOUND", "题目不存在")
+
+    sub = await submit_code(
+        db,
+        user_id=current_user.id,
+        problem=problem,
+        language_id=payload.language_id,
+        code=payload.code,
+        session_factory=session_factory,
+        adapter_factory=adapter_factory,
+    )
+    return _sub_to_response(sub, include_code=True)
+
+
+@router.get("", response_model=list[SubmissionResponse])
+async def list_submissions(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user_id: int | None = Query(default=None),
+    problem_id: int | None = Query(default=None),
+    verdict: str | None = Query(default=None),
+    source: str | None = Query(default=None),
+    limit: int = Query(default=30, ge=1, le=200),
+) -> list[SubmissionResponse]:
+    target_user_id = user_id if user_id is not None else current_user.id
+    can_view_code = await _can_view_user_code(db, current_user, target_user_id)
+
+    # Check if viewer can at least see submission metadata (self, superadmin, or same org)
+    if not can_view_code:
+        my_org_ids = (
+            await db.execute(
+                select(OrgMembership.org_id).where(
+                    OrgMembership.user_id == current_user.id,
+                    OrgMembership.status == "active",
+                )
+            )
+        ).scalars().all()
+        same_org = (
+            (
+                await db.execute(
+                    select(OrgMembership.id).where(
+                        OrgMembership.org_id.in_(my_org_ids),
+                        OrgMembership.user_id == target_user_id,
+                        OrgMembership.status == "active",
+                    )
+                )
+            ).first()
+            if my_org_ids
+            else None
+        )
+        if same_org is None:
+            raise AppError(403, "SUBMISSION_ACCESS_DENIED", "无权查看该用户的提交记录")
+
+    stmt = select(Submission).where(Submission.user_id == target_user_id)
+    if problem_id is not None:
+        stmt = stmt.where(Submission.problem_id == problem_id)
+    if verdict:
+        stmt = stmt.where(Submission.verdict == verdict)
+    if source:
+        stmt = stmt.where(Submission.source == source)
+
+    subs = (
+        await db.execute(
+            stmt.order_by(Submission.submitted_at.desc(), Submission.id.desc()).limit(limit)
+        )
+    ).scalars().all()
+    return [_sub_to_response(s, include_code=can_view_code) for s in subs]
+
+
+@router.get("/{submission_id}", response_model=SubmissionResponse)
+async def get_submission(
+    submission_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> SubmissionResponse:
+    sub = (
+        await db.execute(select(Submission).where(Submission.id == submission_id))
+    ).scalar_one_or_none()
+    if sub is None:
+        raise AppError(404, "SUBMISSION_NOT_FOUND", "提交记录不存在")
+
+    can_view_code = await _can_view_user_code(db, current_user, sub.user_id)
+    if not can_view_code:
+        raise AppError(403, "SUBMISSION_ACCESS_DENIED", "无权查看该提交详情")
+    return _sub_to_response(sub, include_code=True)
+
+
+@router.get("/{submission_id}/events")
+async def stream_submission_events(
+    submission_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> StreamingResponse:
+    sub = (
+        await db.execute(select(Submission).where(Submission.id == submission_id))
+    ).scalar_one_or_none()
+    if sub is None:
+        raise AppError(404, "SUBMISSION_NOT_FOUND", "提交记录不存在")
+
+    if not await _can_view_user_code(db, current_user, sub.user_id):
+        raise AppError(403, "SUBMISSION_ACCESS_DENIED", "无权订阅该提交状态")
+
+    initial_payload = _status_payload(sub)
+    already_final = (
+        Verdict(sub.verdict).is_final if sub.verdict in Verdict._value2member_map_ else True
+    )
+
+    async def event_generator() -> AsyncIterator[str]:
+        yield format_sse("status", initial_payload)
+        if already_final:
+            yield format_sse("done", {"submission_id": submission_id})
+            return
+
+        queue = event_bus.subscribe(submission_id)
+        try:
+            while True:
+                try:
+                    msg = await asyncio.wait_for(queue.get(), timeout=20.0)
+                except TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                yield format_sse(msg["event"], msg["data"])
+                if msg["event"] == "done":
+                    break
+        finally:
+            event_bus.unsubscribe(submission_id, queue)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

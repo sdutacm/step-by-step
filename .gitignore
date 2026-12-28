@@ -54,3 +54,5 @@ coverage/
 
 *.db
 .ruff_cache
+docs/
+
