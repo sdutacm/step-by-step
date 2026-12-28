@@ -95,7 +95,9 @@ services:
       target: web
     image: step-by-step/web:local
     ports:
-      - "${HTTP_BIND:-80}:80"
+      # host:port that nginx (SPA + /api/) is published on. Use 127.0.0.1:<port> when a host
+      # reverse proxy terminates TLS in front; never expose `app` directly.
+      - "${HTTP_BIND:-0.0.0.0:80}:80"
     depends_on:
       app:
         condition: service_healthy

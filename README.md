@@ -71,7 +71,7 @@ cd frontend && pnpm build
 
 ### 1. 配置 `.env`
 
-在 `.env` 中设置（参考 [.env.example](./.env.example)）：`POSTGRES_PASSWORD`（必填）、`JWT_SECRET`、`CREDENTIAL_ENCRYPTION_KEY`、`SUPERADMIN_USERNAMES`、`SDUT_CRAWLER_USERNAME/PASSWORD`、`HTTP_BIND`（默认 80）。走 HTTPS 时再设 `COOKIE_SECURE=true`。`DATABASE_URL` 保持 localhost 写法即可——compose 会为容器自动注入指向 `postgres` 的地址。
+在 `.env` 中设置（参考 [.env.example](./.env.example)）：`POSTGRES_PASSWORD`（必填）、`JWT_SECRET`、`CREDENTIAL_ENCRYPTION_KEY`、`SUPERADMIN_USERNAMES`、`SDUT_CRAWLER_USERNAME/PASSWORD`、`HTTP_BIND`（默认 `0.0.0.0:80`；若宿主机 nginx 反代并终止 TLS，则设为 `127.0.0.1:<port>`）。走 HTTPS 时再设 `COOKIE_SECURE=true`。`DATABASE_URL` 保持 localhost 写法即可——compose 会为容器自动注入指向 `postgres` 的地址。
 
 ### 2. 构建并启动
 ```bash
