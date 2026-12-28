@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { NButton, NIcon, NSelect, NTag, useMessage } from 'naive-ui'
 import { Copy, ExternalLink, RefreshCw, Send } from 'lucide-vue-next'
 import CodeEditor from '@/components/ui/CodeEditor.vue'
+import StatementHtml from '@/components/ui/StatementHtml.vue'
 import { api, ApiError } from '@/api/client'
 import type { LanguageOption, ProblemDetail, SubmissionItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -233,21 +234,21 @@ onBeforeUnmount(closeSse)
             <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
               题目描述
             </h2>
-            <div class="statement-prose" v-html="problem.statement.description_html" />
+            <StatementHtml :html="problem.statement.description_html" />
           </div>
 
           <div v-if="problem.statement.input_html" class="mb-5">
             <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
               输入格式
             </h2>
-            <div class="statement-prose" v-html="problem.statement.input_html" />
+            <StatementHtml :html="problem.statement.input_html" />
           </div>
 
           <div v-if="problem.statement.output_html" class="mb-5">
             <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
               输出格式
             </h2>
-            <div class="statement-prose" v-html="problem.statement.output_html" />
+            <StatementHtml :html="problem.statement.output_html" />
           </div>
 
           <div v-if="problem.statement.samples.length > 0" class="mb-5 space-y-3">
@@ -284,7 +285,7 @@ onBeforeUnmount(closeSse)
             <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
               提示
             </h2>
-            <div class="statement-prose" v-html="problem.statement.hint_html" />
+            <StatementHtml :html="problem.statement.hint_html" />
           </div>
         </template>
 
