@@ -3,7 +3,7 @@ import zhCN from '../zh-CN/submissions'
 // Generated from zh-CN via OpenCC (s2twp) and reviewed; edit freely.
 const zhTW: typeof zhCN = {
   title: '提交記錄',
-  subtitle: '{scope} · 共 {count} 條',
+  subtitle: '{scope} · 第 {page} 頁',
   scope: {
     mine: '僅看自己',
     org: '{name} 成員',
@@ -40,6 +40,13 @@ const zhTW: typeof zhCN = {
     loading: '載入提交詳情中...',
     copyCode: '複製程式碼',
     noCode: '該記錄無站內原始碼。',
+  },
+  pagination: {
+    first: '首頁',
+    prev: '上一頁',
+    next: '下一頁',
+    pageIndicator: '第 {page} 頁',
+    perPage: '{n} 條 / 頁',
   },
   message: {
     loadFailed: '載入提交記錄失敗',

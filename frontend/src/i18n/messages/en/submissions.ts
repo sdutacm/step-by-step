@@ -2,7 +2,7 @@ import zhCN from '../zh-CN/submissions'
 
 const en: typeof zhCN = {
   title: 'Submissions',
-  subtitle: '{scope} · {count} total',
+  subtitle: '{scope} · Page {page}',
   scope: {
     mine: 'Mine only',
     org: '{name} members',
@@ -39,6 +39,13 @@ const en: typeof zhCN = {
     loading: 'Loading submission...',
     copyCode: 'Copy Code',
     noCode: 'No source code is stored for this record.',
+  },
+  pagination: {
+    first: 'First',
+    prev: 'Previous',
+    next: 'Next',
+    pageIndicator: 'Page {page}',
+    perPage: '{n} / page',
   },
   message: {
     loadFailed: 'Failed to load submissions',

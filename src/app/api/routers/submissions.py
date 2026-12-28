@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.deps import get_active_membership, get_current_user
@@ -25,6 +27,25 @@ from app.services.remote_factory import AdapterFactory
 from remote.models import Verdict
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
+
+
+def _encode_feed_cursor(submitted_at: datetime, sub_id: int) -> str:
+    dt = submitted_at if submitted_at.tzinfo is not None else submitted_at.replace(tzinfo=UTC)
+    raw = f"{dt.isoformat()}|{sub_id}".encode()
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _decode_feed_cursor(cursor: str) -> tuple[datetime, int]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        decoded = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+        ts_str, id_str = decoded.rsplit("|", 1)
+        dt = datetime.fromisoformat(ts_str)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt, int(id_str)
+    except Exception as exc:
+        raise AppError(400, "INVALID_CURSOR", "无效的分页游标") from exc
 
 
 async def _can_view_user_code(db: AsyncSession, viewer: User, target_user_id: int) -> bool:
@@ -165,7 +186,7 @@ async def list_submissions_feed(
     verdict: str | None = Query(default=None),
     source: str | None = Query(default=None),
     search: str | None = Query(default=None),
-    page: int = Query(default=1, ge=1),
+    cursor: str | None = Query(default=None),
     page_size: int = Query(default=30, ge=1, le=100),
 ) -> SubmissionFeedResponse:
     # Determine visible user scope and admin orgs for code visibility
@@ -240,7 +261,9 @@ async def list_submissions_feed(
             allowed_user_ids = list(allowed_set)
 
     if not allowed_user_ids:
-        return SubmissionFeedResponse(items=[], total=0, page=page, page_size=page_size)
+        return SubmissionFeedResponse(
+            items=[], page_size=page_size, next_cursor=None, has_more=False
+        )
 
     base_stmt = (
         select(Submission, User, Problem)
@@ -271,17 +294,21 @@ async def list_submissions_feed(
             search_conds.append(Submission.user_id.in_(matched_member_uids))
         base_stmt = base_stmt.where(or_(*search_conds))
 
-    total = (
-        await db.execute(select(func.count()).select_from(base_stmt.subquery()))
-    ).scalar_one()
+    if cursor:
+        cursor_dt, cursor_id = _decode_feed_cursor(cursor)
+        base_stmt = base_stmt.where(
+            tuple_(Submission.submitted_at, Submission.id) < (cursor_dt, cursor_id)
+        )
 
     rows = (
         await db.execute(
-            base_stmt.order_by(Submission.submitted_at.desc(), Submission.id.desc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
+            base_stmt.order_by(Submission.submitted_at.desc(), Submission.id.desc()).limit(
+                page_size + 1
+            )
         )
     ).all()
+    has_more = len(rows) > page_size
+    rows = rows[:page_size]
 
     items: list[SubmissionFeedItem] = []
     for sub, user, prob in rows:
@@ -317,7 +344,17 @@ async def list_submissions_feed(
             )
         )
 
-    return SubmissionFeedResponse(items=items, total=total, page=page, page_size=page_size)
+    next_cursor = (
+        _encode_feed_cursor(rows[-1][0].submitted_at, rows[-1][0].id)
+        if has_more and rows
+        else None
+    )
+    return SubmissionFeedResponse(
+        items=items,
+        page_size=page_size,
+        next_cursor=next_cursor,
+        has_more=has_more,
+    )
 
 
 @router.get("/{submission_id}", response_model=SubmissionResponse)

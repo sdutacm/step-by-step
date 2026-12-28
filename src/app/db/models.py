@@ -319,6 +319,17 @@ class Submission(Base):
         ),
         Index("ix_submissions_user_problem_submitted", "user_id", "problem_id", "submitted_at"),
         Index(
+            "ix_submissions_submitted_id",
+            text("submitted_at DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_submissions_user_submitted_id",
+            "user_id",
+            text("submitted_at DESC"),
+            text("id DESC"),
+        ),
+        Index(
             "ix_submissions_pending",
             "verdict",
             "created_at",

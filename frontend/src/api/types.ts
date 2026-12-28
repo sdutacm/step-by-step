@@ -237,9 +237,9 @@ export interface SubmissionFeedItem {
 
 export interface SubmissionFeedResponse {
   items: SubmissionFeedItem[]
-  total: number
-  page: number
   page_size: number
+  next_cursor: string | null
+  has_more: boolean
 }
 
 export interface ScrapeLogItem {

@@ -7,13 +7,12 @@ import {
   NDrawerContent,
   NIcon,
   NInput,
-  NPagination,
   NSelect,
   NSwitch,
   NTag,
   useMessage,
 } from 'naive-ui'
-import { Copy, ExternalLink, RefreshCw } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Copy, ExternalLink, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
@@ -28,10 +27,13 @@ const auth = useAuthStore()
 const message = useMessage()
 
 const items = ref<SubmissionFeedItem[]>([])
-const total = ref(0)
-const page = ref(1)
+const cursorStack = ref<(string | null)[]>([null])
+const currentPage = ref(1)
+const nextCursor = ref<string | null>(null)
+const hasMore = ref(false)
 const pageSize = ref(30)
 const loading = ref(false)
+const scrollContainer = ref<HTMLElement | null>(null)
 
 // Filters
 const onlyMine = ref(false)
@@ -46,13 +48,20 @@ const drawerLoading = ref(false)
 const drawerMeta = ref<SubmissionFeedItem | null>(null)
 const drawerDetail = ref<SubmissionItem | null>(null)
 
+const pageSizeOptions = computed(() =>
+  [20, 30, 50, 100].map((n) => ({
+    label: t('submissions.pagination.perPage', { n }),
+    value: n,
+  })),
+)
+
 const subtitle = computed(() => {
   const scope = onlyMine.value
     ? t('submissions.scope.mine')
     : auth.currentOrg
       ? t('submissions.scope.org', { name: auth.currentOrg.name })
       : t('submissions.scope.all')
-  return t('submissions.subtitle', { scope, count: total.value })
+  return t('submissions.subtitle', { scope, page: currentPage.value })
 })
 
 function verdictTagType(verdict: string): 'success' | 'warning' | 'error' | 'default' {
@@ -66,14 +75,16 @@ function shortProblemKey(key: string) {
   return key.replace(/^practice:/, '')
 }
 
-async function loadFeed() {
+async function loadFeed(cursor: string | null = cursorStack.value[currentPage.value - 1] ?? null) {
   loading.value = true
   try {
     const params = new URLSearchParams({
-      page: String(page.value),
       page_size: String(pageSize.value),
       only_mine: String(onlyMine.value),
     })
+    if (cursor) {
+      params.set('cursor', cursor)
+    }
     if (auth.currentOrgId && !onlyMine.value) {
       params.set('org_id', String(auth.currentOrgId))
     }
@@ -84,7 +95,9 @@ async function loadFeed() {
 
     const res = await api.get<SubmissionFeedResponse>(`/submissions/feed?${params}`)
     items.value = res.items
-    total.value = res.total
+    nextCursor.value = res.next_cursor
+    hasMore.value = res.has_more
+    scrollContainer.value?.scrollTo({ top: 0 })
   } catch (err) {
     message.error(err instanceof ApiError ? apiErrorText(err) : t('submissions.message.loadFailed'))
   } finally {
@@ -92,16 +105,37 @@ async function loadFeed() {
   }
 }
 
+function resetAndLoad() {
+  cursorStack.value = [null]
+  currentPage.value = 1
+  nextCursor.value = null
+  hasMore.value = false
+  void loadFeed(null)
+}
+
+function goFirstPage() {
+  if (currentPage.value === 1) return
+  resetAndLoad()
+}
+
+function goPrevPage() {
+  if (currentPage.value <= 1) return
+  currentPage.value -= 1
+  void loadFeed(cursorStack.value[currentPage.value - 1] ?? null)
+}
+
+function goNextPage() {
+  if (!hasMore.value || !nextCursor.value) return
+  cursorStack.value = [...cursorStack.value.slice(0, currentPage.value), nextCursor.value]
+  currentPage.value += 1
+  void loadFeed(nextCursor.value)
+}
+
 watch(
-  [() => auth.currentOrgId, onlyMine, platformFilter, verdictFilter, sourceFilter],
-  () => {
-    page.value = 1
-    loadFeed()
-  },
+  [() => auth.currentOrgId, onlyMine, platformFilter, verdictFilter, sourceFilter, pageSize],
+  resetAndLoad,
   { immediate: true },
 )
-
-watch([page, pageSize], loadFeed)
 
 async function openCodeDrawer(item: SubmissionFeedItem) {
   drawerMeta.value = item
@@ -179,26 +213,16 @@ async function copyCode(code: string) {
           clearable
           :placeholder="t('submissions.filter.searchPlaceholder')"
           class="!w-36 shrink-0"
-          @keyup.enter="
-            () => {
-              page = 1
-              loadFeed()
-            }
-          "
-          @clear="
-            () => {
-              page = 1
-              loadFeed()
-            }
-          "
+          @keyup.enter="resetAndLoad"
+          @clear="resetAndLoad"
         />
-        <NButton size="small" quaternary :loading="loading" @click="loadFeed">
+        <NButton size="small" quaternary :loading="loading" @click="loadFeed()">
           <template #icon><NIcon :size="14"><RefreshCw /></NIcon></template>
         </NButton>
       </template>
     </PageHeader>
 
-    <div class="flex-1 overflow-y-auto px-6 py-4">
+    <div ref="scrollContainer" class="flex-1 overflow-y-auto px-6 py-4">
       <LoadingState v-if="loading && items.length === 0" />
 
       <EmptyState
@@ -310,15 +334,43 @@ async function copyCode(code: string) {
         </table>
       </div>
 
-      <div v-if="total > pageSize" class="mt-4 flex justify-end">
-        <NPagination
-          v-model:page="page"
-          v-model:page-size="pageSize"
-          :item-count="total"
+      <div
+        v-if="currentPage > 1 || hasMore || items.length > 0"
+        class="mt-4 flex flex-wrap items-center justify-end gap-2"
+      >
+        <NSelect
+          v-model:value="pageSize"
           size="small"
-          show-size-picker
-          :page-sizes="[20, 30, 50, 100]"
+          :consistent-menu-width="false"
+          class="!w-28"
+          :options="pageSizeOptions"
         />
+        <NButton
+          size="small"
+          :disabled="currentPage === 1 || loading"
+          @click="goFirstPage"
+        >
+          {{ t('submissions.pagination.first') }}
+        </NButton>
+        <NButton
+          size="small"
+          :disabled="currentPage === 1 || loading"
+          @click="goPrevPage"
+        >
+          <template #icon><NIcon :size="14"><ChevronLeft /></NIcon></template>
+          {{ t('submissions.pagination.prev') }}
+        </NButton>
+        <span class="px-2 text-xs tabular-nums text-[var(--muted-foreground)]">
+          {{ t('submissions.pagination.pageIndicator', { page: currentPage }) }}
+        </span>
+        <NButton
+          size="small"
+          :disabled="!hasMore || loading"
+          @click="goNextPage"
+        >
+          {{ t('submissions.pagination.next') }}
+          <template #icon><NIcon :size="14"><ChevronRight /></NIcon></template>
+        </NButton>
       </div>
     </div>
 

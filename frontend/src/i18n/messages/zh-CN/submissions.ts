@@ -1,6 +1,6 @@
 export default {
   title: '提交记录',
-  subtitle: '{scope} · 共 {count} 条',
+  subtitle: '{scope} · 第 {page} 页',
   scope: {
     mine: '仅看自己',
     org: '{name} 成员',
@@ -37,6 +37,13 @@ export default {
     loading: '加载提交详情中...',
     copyCode: '复制代码',
     noCode: '该记录无站内源代码。',
+  },
+  pagination: {
+    first: '首页',
+    prev: '上一页',
+    next: '下一页',
+    pageIndicator: '第 {page} 页',
+    perPage: '{n} 条 / 页',
   },
   message: {
     loadFailed: '加载提交记录失败',

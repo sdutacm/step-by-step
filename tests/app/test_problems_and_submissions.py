@@ -292,16 +292,87 @@ async def test_submit_poll_sse_and_code_visibility_rbac(
         sse_resp.text.split("data: ")[1].split("\n")[0]
     )["verdict"] == "AC"
 
-    # Test /submissions/feed: org feed sees Alice's submission, only_mine=true filters to Bob (0)
+    # Test /submissions/feed: cursor pagination, org feed sees Alice, only_mine filters to Bob (0)
     feed_all = await full_api_client.get(
-        "/api/v1/submissions/feed", params={"org_id": org.id, "only_mine": "false"}
+        "/api/v1/submissions/feed", params={"org_id": org.id, "only_mine": "false", "page_size": 1}
     )
     assert feed_all.status_code == 200
-    assert feed_all.json()["total"] == 1
-    assert feed_all.json()["items"][0]["can_view_code"] is True  # Bob is now org_admin
+    feed_all_body = feed_all.json()
+    assert len(feed_all_body["items"]) == 1
+    assert feed_all_body["has_more"] is False
+    assert feed_all_body["next_cursor"] is None
+    assert feed_all_body["items"][0]["can_view_code"] is True  # Bob is now org_admin
 
     feed_mine = await full_api_client.get(
         "/api/v1/submissions/feed", params={"org_id": org.id, "only_mine": "true"}
     )
     assert feed_mine.status_code == 200
-    assert feed_mine.json()["total"] == 0
+    assert feed_mine.json()["items"] == []
+    assert feed_mine.json()["has_more"] is False
+
+    bad_cursor = await full_api_client.get(
+        "/api/v1/submissions/feed", params={"org_id": org.id, "cursor": "not-a-valid-cursor"}
+    )
+    assert bad_cursor.status_code == 400
+    assert bad_cursor.json()["error"]["code"] == "INVALID_CURSOR"
+
+
+async def test_submissions_feed_cursor_pagination_across_pages(
+    full_api_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    from datetime import timedelta
+
+    from app.db.base import utcnow
+    from app.db.models import Submission
+
+    alice = (
+        await full_api_client.post(
+            "/api/v1/auth/login", json={"username": "alice", "password": "secret"}
+        )
+    ).json()
+    prob = Problem(
+        platform="sdut",
+        remote_problem_key="2000",
+        source_label="SDUTOJ",
+        title="Cursor Test",
+        source_url="https://oj.sdutacm.cn/onlinejudge3/problems/2000",
+    )
+    db_session.add(prob)
+    await db_session.flush()
+
+    base_ts = utcnow()
+    for i in range(5):
+        db_session.add(
+            Submission(
+                user_id=alice["id"],
+                problem_id=prob.id,
+                platform="sdut",
+                remote_run_id=f"run-{i}",
+                source="remote_sync",
+                verdict="AC",
+                submitted_at=base_ts - timedelta(seconds=i * 10),
+            )
+        )
+    await db_session.commit()
+
+    seen_runs: list[str] = []
+    cursor: str | None = None
+    pages = 0
+    while True:
+        params: dict[str, object] = {"only_mine": "true", "page_size": 2}
+        if cursor:
+            params["cursor"] = cursor
+        resp = await full_api_client.get("/api/v1/submissions/feed", params=params)
+        assert resp.status_code == 200
+        body = resp.json()
+        pages += 1
+        seen_runs.extend(item["remote_run_id"] for item in body["items"])
+        if not body["has_more"]:
+            assert body["next_cursor"] is None
+            break
+        cursor = body["next_cursor"]
+        assert cursor is not None
+
+    assert pages == 3
+    assert seen_runs == ["run-0", "run-1", "run-2", "run-3", "run-4"]
