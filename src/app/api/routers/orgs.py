@@ -26,6 +26,7 @@ from app.api.schemas.orgs import (
     InviteUpdateRequest,
     MemberPlatformBinding,
     OrgCreateRequest,
+    OrgMemberAddRequest,
     OrgMemberListResponse,
     OrgMemberResponse,
     OrgMemberUpdateRequest,
@@ -272,6 +273,87 @@ async def list_org_members(
         for mem, user in rows
     ]
     return OrgMemberListResponse(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.post("/orgs/{org_id}/members", response_model=OrgMemberResponse, status_code=201)
+async def add_org_member(
+    payload: OrgMemberAddRequest,
+    org: Annotated[Organization, Depends(require_org_admin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> OrgMemberResponse:
+    username = payload.sdut_username.strip()
+    if not username:
+        raise AppError(400, "INVALID_USERNAME", "请输入有效的 SDUTOJ 用户名")
+
+    now = utcnow()
+    user = (
+        await db.execute(select(User).where(User.sdut_username == username))
+    ).scalar_one_or_none()
+    if user is None:
+        user = User(
+            sdut_username=username,
+            nickname=payload.display_name.strip(),
+            status="placeholder",
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(user)
+        await db.flush()
+
+    mem = (
+        await db.execute(
+            select(OrgMembership).where(
+                OrgMembership.org_id == org.id,
+                OrgMembership.user_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if mem is None:
+        mem = OrgMembership(
+            org_id=org.id,
+            user_id=user.id,
+            role=payload.role,
+            status="active",
+            display_name=payload.display_name.strip(),
+            student_id=payload.student_id.strip(),
+            joined_at=now,
+            created_at=now,
+        )
+        db.add(mem)
+    else:
+        mem.role = payload.role
+        mem.status = "active"
+        if payload.display_name.strip():
+            mem.display_name = payload.display_name.strip()
+        if payload.student_id.strip():
+            mem.student_id = payload.student_id.strip()
+
+    await db.commit()
+    await db.refresh(mem)
+
+    sess_rows = (
+        await db.execute(
+            select(RemoteSession)
+            .where(RemoteSession.user_id == user.id)
+            .order_by(RemoteSession.platform.asc())
+        )
+    ).scalars().all()
+    bindings = [
+        MemberPlatformBinding(platform=s.platform, handle=s.handle, is_valid=s.is_valid)
+        for s in sess_rows
+    ]
+    return OrgMemberResponse(
+        user_id=user.id,
+        sdut_username=user.sdut_username,
+        nickname=user.nickname,
+        user_status=user.status,
+        role=mem.role,
+        status=mem.status,
+        display_name=mem.display_name,
+        student_id=mem.student_id,
+        joined_at=mem.joined_at,
+        bindings=bindings,
+    )
 
 
 @router.patch("/orgs/{org_id}/members/{user_id}", response_model=OrgMemberResponse)

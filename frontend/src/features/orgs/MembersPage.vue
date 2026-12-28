@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import {
   NButton,
   NCheckbox,
+  NForm,
+  NFormItem,
   NInput,
   NModal,
   NSelect,
@@ -25,6 +27,16 @@ const total = ref(0)
 const loading = ref(false)
 const search = ref('')
 const statusFilter = ref<string | null>(null)
+
+// Add single member / assign org_admin modal
+const showAddMember = ref(false)
+const addingMember = ref(false)
+const addForm = ref({
+  sdut_username: '',
+  role: 'org_admin' as 'org_admin' | 'member',
+  display_name: '',
+  student_id: '',
+})
 
 // Batch import state
 const showImport = ref(false)
@@ -84,6 +96,34 @@ function confirmRemove(m: OrgMember) {
       }
     },
   })
+}
+
+function openAddMemberModal() {
+  addForm.value = { sdut_username: '', role: 'org_admin', display_name: '', student_id: '' }
+  showAddMember.value = true
+}
+
+async function handleAddMember() {
+  if (!orgId.value || !addForm.value.sdut_username.trim()) {
+    message.warning('请输入 SDUTOJ 用户名')
+    return
+  }
+  addingMember.value = true
+  try {
+    await api.post(`/orgs/${orgId.value}/members`, {
+      sdut_username: addForm.value.sdut_username.trim(),
+      role: addForm.value.role,
+      display_name: addForm.value.display_name.trim(),
+      student_id: addForm.value.student_id.trim(),
+    })
+    showAddMember.value = false
+    await loadMembers()
+    message.success('成员已添加')
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '添加失败')
+  } finally {
+    addingMember.value = false
+  }
 }
 
 function openImportModal() {
@@ -171,7 +211,8 @@ async function handleCommitImport() {
             { label: '待审批', value: 'pending' },
           ]"
         />
-        <NButton type="primary" size="small" @click="openImportModal">批量导入</NButton>
+        <NButton size="small" @click="openImportModal">批量导入</NButton>
+        <NButton type="primary" size="small" @click="openAddMemberModal">添加成员</NButton>
       </template>
     </PageHeader>
 
@@ -284,6 +325,39 @@ async function handleCommitImport() {
         </table>
       </div>
     </div>
+
+    <!-- Add Single Member / Assign OrgAdmin Modal -->
+    <NModal v-model:show="showAddMember" preset="card" title="添加成员 / 指定管理员" class="max-w-md">
+      <NForm @submit.prevent="handleAddMember">
+        <NFormItem label="SDUTOJ 用户名">
+          <NInput
+            v-model:value="addForm.sdut_username"
+            placeholder="未登录过本站的用户将自动创建占位账号"
+          />
+        </NFormItem>
+        <NFormItem label="组织内角色">
+          <NSelect
+            v-model:value="addForm.role"
+            :options="[
+              { label: '组织管理员', value: 'org_admin' },
+              { label: '普通成员', value: 'member' },
+            ]"
+          />
+        </NFormItem>
+        <div class="grid grid-cols-2 gap-3">
+          <NFormItem label="姓名（选填）">
+            <NInput v-model:value="addForm.display_name" placeholder="备注名" />
+          </NFormItem>
+          <NFormItem label="学号（选填）">
+            <NInput v-model:value="addForm.student_id" placeholder="学号 / 编号" />
+          </NFormItem>
+        </div>
+        <div class="flex justify-end gap-2">
+          <NButton @click="showAddMember = false">取消</NButton>
+          <NButton type="primary" :loading="addingMember" attr-type="submit">添加</NButton>
+        </div>
+      </NForm>
+    </NModal>
 
     <!-- 3-Step Batch Import Modal -->
     <NModal v-model:show="showImport" preset="card" title="批量导入成员" class="max-w-xl">

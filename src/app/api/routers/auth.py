@@ -42,18 +42,40 @@ async def _build_current_user_response(db: AsyncSession, user: User) -> CurrentU
         )
     ).all()
 
-    orgs = [
-        OrgSummary(
-            org_id=org.id,
-            slug=org.slug,
-            name=org.name,
-            role=membership.role,
-            status=membership.status,
-            display_name=membership.display_name,
-            student_id=membership.student_id,
-        )
-        for membership, org in membership_rows
-    ]
+    if user.is_superadmin:
+        all_orgs = (
+            await db.execute(
+                select(Organization)
+                .where(Organization.is_active.is_(True))
+                .order_by(Organization.id.asc())
+            )
+        ).scalars().all()
+        mem_by_org = {org.id: mem for mem, org in membership_rows}
+        orgs = [
+            OrgSummary(
+                org_id=org.id,
+                slug=org.slug,
+                name=org.name,
+                role=mem_by_org[org.id].role if org.id in mem_by_org else "superadmin",
+                status="active",
+                display_name=mem_by_org[org.id].display_name if org.id in mem_by_org else "",
+                student_id=mem_by_org[org.id].student_id if org.id in mem_by_org else "",
+            )
+            for org in all_orgs
+        ]
+    else:
+        orgs = [
+            OrgSummary(
+                org_id=org.id,
+                slug=org.slug,
+                name=org.name,
+                role=membership.role,
+                status=membership.status,
+                display_name=membership.display_name,
+                student_id=membership.student_id,
+            )
+            for membership, org in membership_rows
+        ]
 
     binding_rows = (
         await db.execute(

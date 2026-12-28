@@ -19,7 +19,8 @@ from app.main import create_app
 from app.services.progress import upsert_submission_and_progress
 from remote.base import BaseAdapter
 from remote.crypto import CredentialCipher
-from remote.models import Platform
+from remote.models import Platform, SessionKey, SessionState
+from remote.platforms.openjudge import OpenJudgeAdapter
 from remote.platforms.sdut import SDUTAdapter
 from remote.store import SessionStore
 
@@ -85,6 +86,10 @@ async def plan_api_client(
         cipher = get_credential_cipher()
         if platform == Platform.SDUT:
             return SDUTAdapter(store=store, cipher=cipher, transport=transport)
+        if platform == Platform.OPENJUDGE:
+            empty_html = "<html><table><tbody></tbody></table></html>"
+            oj_transport = httpx2.MockTransport(lambda _req: httpx2.Response(200, text=empty_html))
+            return OpenJudgeAdapter(store=store, cipher=cipher, transport=oj_transport)
         raise AssertionError(f"Unexpected platform {platform}")
 
     app.dependency_overrides[get_db] = override_get_db
@@ -243,3 +248,42 @@ async def test_plan_matrix_privacy_export_and_sync(
     assert bob_matrix["members"][0]["user_id"] == bob_id
     assert bob_matrix["plan"]["total_member_count"] == 2
     assert bob_matrix["problems"][0]["solved_count"] == 2
+
+
+async def test_manual_sync_cooldown_is_per_platform(
+    plan_api_client: httpx.AsyncClient,
+    db_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    from app.services.sync import _LAST_USER_SYNC_MONO
+
+    _LAST_USER_SYNC_MONO.clear()
+    alice_id = (
+        await plan_api_client.post(
+            "/api/v1/auth/login", json={"username": "alice", "password": "secret"}
+        )
+    ).json()["id"]
+
+    # Pre-bind OpenJudge for Alice
+    store = DatabaseSessionStore(db_session_factory)
+    await store.save(
+        SessionState(
+            key=SessionKey(user_id=str(alice_id), platform=Platform.OPENJUDGE),
+            auth_mode="cookie",
+            handle="alice_oj",
+            cookies={"PHPSESSID": "mock"},
+        )
+    )
+
+    # First SDUT manual sync succeeds
+    r1 = await plan_api_client.post("/api/v1/remote/bindings/sdut/sync")
+    assert r1.status_code == 200
+
+    # Immediate second SDUT sync hits per-platform 429 cooldown
+    r2 = await plan_api_client.post("/api/v1/remote/bindings/sdut/sync")
+    assert r2.status_code == 429
+    assert r2.json()["error"]["code"] == "SYNC_COOLDOWN"
+    assert r2.json()["error"]["detail"]["platform"] == "sdut"
+
+    # Immediate OpenJudge sync succeeds independently (not blocked by SDUT cooldown)
+    r3 = await plan_api_client.post("/api/v1/remote/bindings/openjudge/sync")
+    assert r3.status_code == 200

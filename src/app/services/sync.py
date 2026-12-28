@@ -53,7 +53,12 @@ async def sync_user_platform(
         last = _LAST_USER_SYNC_MONO.get(cooldown_key)
         if last is not None and (time.monotonic() - last) < _MANUAL_SYNC_COOLDOWN_SEC:
             remaining = int(_MANUAL_SYNC_COOLDOWN_SEC - (time.monotonic() - last)) + 1
-            raise AppError(429, "SYNC_COOLDOWN", f"同步过于频繁，请 {remaining} 秒后再试")
+            raise AppError(
+                429,
+                "SYNC_COOLDOWN",
+                f"{platform.value} 同步过于频繁，请 {remaining} 秒后再试",
+                detail={"platform": platform.value, "retry_after": remaining},
+            )
 
     row = (
         await db.execute(
@@ -126,7 +131,8 @@ async def sync_user_platform(
     row.updated_at = now
     await db.commit()
 
-    _LAST_USER_SYNC_MONO[cooldown_key] = time.monotonic()
+    if enforce_cooldown:
+        _LAST_USER_SYNC_MONO[cooldown_key] = time.monotonic()
     return synced_count
 
 

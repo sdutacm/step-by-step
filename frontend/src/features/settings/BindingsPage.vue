@@ -19,8 +19,8 @@ import type { RemoteBindingDetail } from '@/api/types'
 const message = useMessage()
 const bindings = ref<RemoteBindingDetail[]>([])
 const loading = ref(false)
-const syncingPlatform = ref<string | null>(null)
-const checkingPlatform = ref<string | null>(null)
+const syncingPlatforms = ref<Set<string>>(new Set())
+const checkingPlatforms = ref<Set<string>>(new Set())
 
 // Bind modal
 const activePlatform = ref<RemoteBindingDetail | null>(null)
@@ -82,7 +82,9 @@ async function handleSaveBind() {
 }
 
 async function handleCheck(b: RemoteBindingDetail) {
-  checkingPlatform.value = b.platform
+  const next = new Set(checkingPlatforms.value)
+  next.add(b.platform)
+  checkingPlatforms.value = next
   try {
     const updated = await api.post<RemoteBindingDetail>(`/remote/bindings/${b.platform}/check`)
     message[updated.is_valid ? 'success' : 'warning'](
@@ -90,24 +92,30 @@ async function handleCheck(b: RemoteBindingDetail) {
     )
     await loadBindings()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '检测失败')
+    message.error(err instanceof ApiError ? err.message : `${b.label} 检测失败`)
   } finally {
-    checkingPlatform.value = null
+    const done = new Set(checkingPlatforms.value)
+    done.delete(b.platform)
+    checkingPlatforms.value = done
   }
 }
 
 async function handleSync(b: RemoteBindingDetail) {
-  syncingPlatform.value = b.platform
+  const next = new Set(syncingPlatforms.value)
+  next.add(b.platform)
+  syncingPlatforms.value = next
   try {
     const res = await api.post<{ synced_submissions: number }>(
       `/remote/bindings/${b.platform}/sync`,
     )
-    message.success(`同步完成，更新 ${res.synced_submissions} 条提交记录`)
+    message.success(`${b.label} 同步完成，更新 ${res.synced_submissions} 条提交记录`)
     await loadBindings()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '同步失败')
+    message.error(err instanceof ApiError ? err.message : `${b.label} 同步失败`)
   } finally {
-    syncingPlatform.value = null
+    const done = new Set(syncingPlatforms.value)
+    done.delete(b.platform)
+    syncingPlatforms.value = done
   }
 }
 
@@ -169,7 +177,7 @@ onMounted(loadBindings)
             <template v-if="b.is_bound">
               <NButton
                 size="small"
-                :loading="syncingPlatform === b.platform"
+                :loading="syncingPlatforms.has(b.platform)"
                 @click="handleSync(b)"
               >
                 同步记录
@@ -177,7 +185,7 @@ onMounted(loadBindings)
               <NButton
                 size="small"
                 quaternary
-                :loading="checkingPlatform === b.platform"
+                :loading="checkingPlatforms.has(b.platform)"
                 @click="handleCheck(b)"
               >
                 检测

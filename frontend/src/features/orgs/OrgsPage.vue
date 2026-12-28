@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   NButton,
   NForm,
@@ -17,6 +18,7 @@ import { api, ApiError } from '@/api/client'
 import type { OrgItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 
+const router = useRouter()
 const auth = useAuthStore()
 const message = useMessage()
 const dialog = useDialog()
@@ -91,6 +93,11 @@ function confirmDelete(org: OrgItem) {
   })
 }
 
+function openOrgMembers(org: OrgItem) {
+  auth.setCurrentOrg(org.id)
+  router.push('/members')
+}
+
 onMounted(loadOrgs)
 </script>
 
@@ -154,9 +161,14 @@ onMounted(loadOrgs)
                 <NTag v-if="!org.is_active" size="tiny" class="ml-2">已停用</NTag>
               </td>
               <td class="px-4 py-2.5 text-right">
-                <NButton size="tiny" quaternary type="error" @click="confirmDelete(org)">
-                  删除
-                </NButton>
+                <div class="flex justify-end gap-1">
+                  <NButton size="tiny" quaternary @click="openOrgMembers(org)">
+                    管理成员
+                  </NButton>
+                  <NButton size="tiny" quaternary type="error" @click="confirmDelete(org)">
+                    删除
+                  </NButton>
+                </div>
               </td>
             </tr>
           </tbody>

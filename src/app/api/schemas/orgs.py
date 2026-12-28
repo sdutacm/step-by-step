@@ -57,6 +57,13 @@ class OrgMemberListResponse(BaseModel):
     page_size: int
 
 
+class OrgMemberAddRequest(BaseModel):
+    sdut_username: str = Field(min_length=1, max_length=64)
+    role: Literal["org_admin", "member"] = "member"
+    display_name: str = Field(default="", max_length=64)
+    student_id: str = Field(default="", max_length=64)
+
+
 class OrgMemberUpdateRequest(BaseModel):
     role: Literal["org_admin", "member"] | None = None
     status: Literal["active", "rejected"] | None = None
