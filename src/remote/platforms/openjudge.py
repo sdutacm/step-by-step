@@ -1,0 +1,376 @@
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from typing import Any
+
+from bs4 import BeautifulSoup
+
+from remote.base import BaseAdapter
+from remote.exceptions import (
+    InvalidCredentialsError,
+    ParseError,
+    ProblemNotFoundError,
+    SessionExpiredError,
+    SubmissionRejectedError,
+)
+from remote.models import (
+    Capability,
+    Credentials,
+    LanguageOption,
+    OpenJudgeProblemRef,
+    PasswordCredentials,
+    Platform,
+    ProblemRef,
+    SessionKey,
+    SessionState,
+    SubmissionReceipt,
+    SubmissionRequest,
+    SubmissionResult,
+    Verdict,
+)
+
+_OPENJUDGE_BASE = "http://bailian.openjudge.cn"
+
+_OPENJUDGE_LANGUAGES: list[LanguageOption] = [
+    LanguageOption(id="G++", name="G++"),
+    LanguageOption(id="GCC", name="GCC"),
+    LanguageOption(id="Java", name="Java"),
+    LanguageOption(id="Python3", name="Python3"),
+    LanguageOption(id="PyPy3", name="PyPy3"),
+    LanguageOption(id="Pascal", name="Pascal"),
+]
+
+
+def _map_openjudge_verdict(raw: str) -> Verdict:
+    text = raw.strip().lower()
+    if not text or "waiting" in text or "pending" in text:
+        return Verdict.PENDING
+    if "compiling" in text or "running" in text or "judging" in text:
+        return Verdict.JUDGING
+    if text == "accepted":
+        return Verdict.AC
+    if "wrong answer" in text:
+        return Verdict.WA
+    if "time limit exceeded" in text:
+        return Verdict.TLE
+    if "memory limit exceeded" in text:
+        return Verdict.MLE
+    if "runtime error" in text:
+        return Verdict.RE
+    if "compile error" in text or "compilation error" in text:
+        return Verdict.CE
+    if "presentation error" in text:
+        return Verdict.PE
+    if "output limit exceeded" in text:
+        return Verdict.OLE
+    if "system error" in text:
+        return Verdict.SYSTEM_ERROR
+    return Verdict.UNKNOWN
+
+
+def _parse_metric(text: str) -> int | None:
+    m = re.search(r"(\d+)", text)
+    return int(m.group(1)) if m else None
+
+
+def parse_openjudge_status_html(html: str, group: str = "practice") -> list[SubmissionResult]:
+    soup = BeautifulSoup(html, "lxml")
+    results: list[SubmissionResult] = []
+    for tr in soup.select("table tbody tr"):
+        tds = tr.find_all("td")
+        if len(tds) < 8:
+            continue
+        sol_link = tr.find("a", href=re.compile(r"/solution/(\d+)/?"))
+        if sol_link is None:
+            continue
+        m_id = re.search(r"/solution/(\d+)", str(sol_link.get("href", "")))
+        if not m_id:
+            continue
+        run_id = m_id.group(1)
+
+        handle = tds[0].get_text(strip=True) or None
+        prob_text = tds[2].get_text(strip=True)
+        m_prob = re.match(r"([A-Za-z0-9_-]+)\s*:", prob_text)
+        prob_id = m_prob.group(1) if m_prob else None
+        raw_verdict = tds[3].get_text(" ", strip=True)
+        memory_kb = _parse_metric(tds[4].get_text(strip=True))
+        time_ms = _parse_metric(tds[5].get_text(strip=True))
+        language = tds[7].get_text(strip=True) or None
+
+        problem_ref = (
+            OpenJudgeProblemRef(group=group, problem_id=prob_id) if prob_id is not None else None
+        )
+        results.append(
+            SubmissionResult(
+                platform=Platform.OPENJUDGE,
+                run_id=run_id,
+                problem=problem_ref,
+                handle=handle,
+                verdict=_map_openjudge_verdict(raw_verdict),
+                raw_verdict=raw_verdict,
+                time_ms=time_ms,
+                memory_kb=memory_kb,
+                language=language,
+                url=f"{_OPENJUDGE_BASE}/{group}/solution/{run_id}/",
+            )
+        )
+    return results
+
+
+def parse_openjudge_solution_html(
+    html: str,
+    run_id: str,
+    group: str = "practice",
+) -> SubmissionResult:
+    soup = BeautifulSoup(html, "lxml")
+    raw_verdict = ""
+    result_node = soup.select_one("p.compile-status a, .compile-status, .result")
+    if result_node is not None:
+        raw_verdict = result_node.get_text(" ", strip=True)
+
+    info: dict[str, str] = {}
+    for dt in soup.select("dl dt"):
+        dd = dt.find_next_sibling("dd")
+        if dd is not None:
+            info[dt.get_text(strip=True).rstrip(":：").lower()] = dd.get_text(" ", strip=True)
+
+    if not raw_verdict:
+        raw_verdict = info.get("结果") or info.get("result") or "Unknown"
+
+    time_ms = _parse_metric(info.get("时间") or info.get("time") or "")
+    memory_kb = _parse_metric(info.get("内存") or info.get("memory") or "")
+    language = info.get("语言") or info.get("language")
+    handle = info.get("提交人") or info.get("user")
+
+    prob_val = info.get("题目") or info.get("problem") or ""
+    m_prob = re.match(r"([A-Za-z0-9_-]+)", prob_val)
+    problem_ref = (
+        OpenJudgeProblemRef(group=group, problem_id=m_prob.group(1)) if m_prob else None
+    )
+
+    compile_info: str | None = None
+    verdict = _map_openjudge_verdict(raw_verdict)
+    if verdict == Verdict.CE:
+        pre = soup.select_one("pre.compile-info, pre")
+        if pre is not None:
+            compile_info = pre.get_text()
+
+    return SubmissionResult(
+        platform=Platform.OPENJUDGE,
+        run_id=run_id,
+        problem=problem_ref,
+        handle=handle,
+        verdict=verdict,
+        raw_verdict=raw_verdict,
+        time_ms=time_ms,
+        memory_kb=memory_kb,
+        language=language,
+        compile_info=compile_info,
+        url=f"{_OPENJUDGE_BASE}/{group}/solution/{run_id}/",
+    )
+
+
+class OpenJudgeAdapter(BaseAdapter):
+    """Bailian / OpenJudge (bailian.openjudge.cn) adapter."""
+
+    platform = Platform.OPENJUDGE
+    capabilities = frozenset(
+        {Capability.PASSWORD_LOGIN, Capability.COOKIE_IMPORT, Capability.DIRECT_SUBMIT}
+    )
+
+    async def _do_login(self, key: SessionKey, credentials: Credentials) -> SessionState:
+        if not isinstance(credentials, PasswordCredentials):
+            raise InvalidCredentialsError(
+                "OpenJudge login requires PasswordCredentials",
+                platform=self.platform,
+            )
+
+        cookies: dict[str, str] = {}
+        resp = await self._http.post(
+            f"{_OPENJUDGE_BASE}/api/auth/login/",
+            data={
+                "email": credentials.username,
+                "password": credentials.password.get_secret_value(),
+                "redirectUrl": "/",
+            },
+            headers={"X-Requested-With": "XMLHttpRequest"},
+            cookies=cookies,
+            follow_redirects=False,
+            retry=False,
+        )
+        for k, v in resp.cookies.items():
+            cookies[k] = v
+
+        try:
+            body: Any = resp.json()
+        except Exception as exc:
+            raise ParseError(
+                "Invalid JSON from OpenJudge login API",
+                platform=self.platform,
+                detail=str(exc),
+            ) from exc
+
+        if not isinstance(body, dict) or body.get("result") != "SUCCESS":
+            raise InvalidCredentialsError(
+                "OpenJudge login failed",
+                platform=self.platform,
+                detail=str(body.get("message") if isinstance(body, dict) else body),
+            )
+
+        return SessionState(
+            key=key,
+            auth_mode="password",
+            handle=credentials.username,
+            cookies=cookies,
+        )
+
+    async def _do_check_session(self, state: SessionState) -> bool:
+        resp = await self._http.get(
+            f"{_OPENJUDGE_BASE}/",
+            cookies=state.cookies,
+            headers=state.headers,
+        )
+        for k, v in resp.cookies.items():
+            state.cookies[k] = v
+        html = resp.text
+        return "/auth/logout/" in html or "logout" in html.lower()
+
+    async def _do_submit(
+        self,
+        state: SessionState,
+        req: SubmissionRequest,
+    ) -> SubmissionReceipt:
+        assert isinstance(req.problem, OpenJudgeProblemRef)
+        group = req.problem.group
+        pid = req.problem.problem_id
+
+        page = await self._http.get(
+            f"{_OPENJUDGE_BASE}/{group}/{pid}/submit/",
+            cookies=state.cookies,
+            headers=state.headers,
+            follow_redirects=False,
+        )
+        if page.status_code in (401, 403) or "/auth/login" in page.headers.get("location", ""):
+            raise SessionExpiredError("OpenJudge session expired", platform=self.platform)
+        if page.status_code == 404:
+            raise ProblemNotFoundError(
+                f"OpenJudge problem {group}/{pid} not found",
+                platform=self.platform,
+            )
+
+        soup = BeautifulSoup(page.text, "lxml")
+        form = soup.find("form", action=re.compile(r"submit", re.IGNORECASE))
+        if form is None:
+            if "/auth/login" in page.text:
+                raise SessionExpiredError("OpenJudge session expired", platform=self.platform)
+            raise ParseError("Could not find submit form on OpenJudge", platform=self.platform)
+
+        action = str(form.get("action") or f"/{group}/api/solution/submitv2/")
+        submit_url = action if action.startswith("http") else f"{_OPENJUDGE_BASE}{action}"
+
+        payload: dict[str, str] = {}
+        for inp in form.find_all("input"):
+            name = inp.get("name")
+            if name and inp.get("type") == "hidden":
+                payload[str(name)] = str(inp.get("value") or "")
+        payload["problemNumber"] = pid
+        payload["language"] = req.language_id
+        payload["source"] = req.code
+
+        resp = await self._http.post(
+            submit_url,
+            data=payload,
+            headers={**state.headers, "X-Requested-With": "XMLHttpRequest"},
+            cookies=state.cookies,
+            follow_redirects=False,
+            retry=False,
+        )
+        for k, v in resp.cookies.items():
+            state.cookies[k] = v
+
+        if resp.status_code in (401, 403):
+            raise SessionExpiredError("OpenJudge session expired", platform=self.platform)
+
+        # OpenJudge returns either JSON {"result": "SUCCESS", "redirect": "..."} or 302 Location
+        redirect_target = resp.headers.get("location", "")
+        if not redirect_target:
+            try:
+                body = resp.json()
+                if isinstance(body, dict):
+                    if body.get("result") != "SUCCESS":
+                        raise SubmissionRejectedError(
+                            "OpenJudge rejected submission",
+                            platform=self.platform,
+                            detail=str(body.get("message") or body),
+                        )
+                    redirect_target = str(body.get("redirect") or "")
+            except SubmissionRejectedError:
+                raise
+            except Exception:
+                redirect_target = resp.text
+
+        m_id = re.search(r"/solution/(\d+)", redirect_target)
+        if not m_id:
+            raise ParseError(
+                "OpenJudge submission succeeded but could not extract solution ID",
+                platform=self.platform,
+                detail=redirect_target[:200],
+            )
+        run_id = m_id.group(1)
+        return SubmissionReceipt(
+            platform=self.platform,
+            run_id=run_id,
+            problem=req.problem,
+            url=f"{_OPENJUDGE_BASE}/{group}/solution/{run_id}/",
+        )
+
+    async def _do_get_submission(
+        self,
+        state: SessionState,
+        run_id: str,
+        *,
+        problem: ProblemRef | None = None,
+    ) -> SubmissionResult:
+        group = problem.group if isinstance(problem, OpenJudgeProblemRef) else "practice"
+        resp = await self._http.get(
+            f"{_OPENJUDGE_BASE}/{group}/solution/{run_id}/",
+            cookies=state.cookies,
+            headers=state.headers,
+            follow_redirects=False,
+        )
+        if resp.status_code in (401, 403) or "/auth/login" in resp.headers.get("location", ""):
+            raise SessionExpiredError("OpenJudge session expired", platform=self.platform)
+        return parse_openjudge_solution_html(resp.text, run_id, group=group)
+
+    async def _do_list_submissions(
+        self,
+        state: SessionState,
+        *,
+        problem: ProblemRef | None = None,
+        since: datetime | None = None,
+        limit: int = 20,
+    ) -> list[SubmissionResult]:
+        group = problem.group if isinstance(problem, OpenJudgeProblemRef) else "practice"
+        params: dict[str, str] = {}
+        if isinstance(problem, OpenJudgeProblemRef):
+            params["problemNumber"] = problem.problem_id
+        if state.handle:
+            params["userName"] = state.handle
+
+        resp = await self._http.get(
+            f"{_OPENJUDGE_BASE}/{group}/status/",
+            params=params,
+            cookies=state.cookies,
+            headers=state.headers,
+        )
+        rows = parse_openjudge_status_html(resp.text, group=group)
+        return rows[:limit]
+
+    async def _do_list_languages(
+        self,
+        state: SessionState | None,
+        *,
+        problem: ProblemRef | None = None,
+    ) -> list[LanguageOption]:
+        return list(_OPENJUDGE_LANGUAGES)
