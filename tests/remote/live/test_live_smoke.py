@@ -137,3 +137,22 @@ async def test_live_codeforces() -> None:
         assert await adapter.check_session("live-u") is True
         subs = await adapter.list_submissions("live-u", limit=5)
         assert len(subs) > 0
+
+
+@pytest.mark.asyncio
+async def test_live_uva() -> None:
+    user = os.getenv("UVA_USER")
+    password = os.getenv("UVA_PASS")
+    if not user or not password:
+        pytest.skip("UVA_USER / UVA_PASS not set")
+
+    store = InMemorySessionStore()
+    async with default_registry.create(Platform.UVA, store=store) as adapter:
+        state = await adapter.login(
+            "live-u",
+            PasswordCredentials(username=user, password=password),
+        )
+        assert state.handle
+        assert await adapter.check_session("live-u") is True
+        subs = await adapter.list_submissions("live-u", limit=5)
+        assert isinstance(subs, list)

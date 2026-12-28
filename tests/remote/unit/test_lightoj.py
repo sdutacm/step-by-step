@@ -51,7 +51,7 @@ async def test_lightoj_password_login_challenge_cookie_fallback_and_submit() -> 
                 )
             return httpx2.Response(401, json={"success": False})
 
-        if path == "/api/v1/problem/greetings-from-lightoj/submit":
+        if path == "/api/v1/problem/greetings-from-lightoj/submission":
             if not authed:
                 return httpx2.Response(401)
             return httpx2.Response(200, json={"success": True, "data": {"submissionId": 777123}})
@@ -63,13 +63,14 @@ async def test_lightoj_password_login_challenge_cookie_fallback_and_submit() -> 
                     "success": True,
                     "data": {
                         "submission": {
-                            "submissionId": 777123,
+                            "submissionId": "777123",
                             "problemHandleStr": "greetings-from-lightoj",
-                            "verdictStr": "Accepted",
-                            "executionTimeMs": 8,
-                            "memoryKb": 1024,
-                            "languageStr": "C++ 20",
-                            "createdAt": "2026-12-28T02:30:00Z",
+                            "submissionStatusStr": "judged",
+                            "verdictId": 1,
+                            "maxCpuFloat": 8,
+                            "maxMemoryInt": 1024,
+                            "progLangStr": "c",
+                            "created_at": "2026-12-28 02:30:00",
                         }
                     },
                 },

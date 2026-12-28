@@ -205,12 +205,13 @@ class UVaAdapter(BaseAdapter):
         payload["username"] = credentials.username
         payload["passwd"] = credentials.password.get_secret_value()
         payload["remember"] = "yes"
+        payload["Submit"] = "Login"
 
         resp = await self._http.post(
             login_url,
             data=payload,
             cookies=cookies,
-            follow_redirects=True,
+            follow_redirects=False,
             retry=False,
         )
         for k, v in resp.cookies.items():

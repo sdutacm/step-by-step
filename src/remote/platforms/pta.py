@@ -148,7 +148,12 @@ def parse_pta_submission(
 
 
 class PTAAdapter(BaseAdapter):
-    """PTA / Pintia (pintia.cn) adapter: password login first, Cookie/cURL import fallback."""
+    """PTA / Pintia (pintia.cn) adapter: password login first, Cookie/cURL import fallback.
+
+    Note: PTA is currently a commercial platform where regular user accounts generally lack
+    submission permissions on public/migrated problem sets (returning HTTP 403 PERMISSION_DENIED).
+    Session validation and submission history queries remain functional with a valid PTASession.
+    """
 
     platform = Platform.PTA
     capabilities = frozenset(

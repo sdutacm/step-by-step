@@ -63,6 +63,18 @@ _LIGHTOJ_VERDICT_MAP: dict[str, Verdict] = {
     "SYSTEM_ERROR": Verdict.SYSTEM_ERROR,
 }
 
+_LIGHTOJ_VERDICT_ID_MAP: dict[int, tuple[Verdict, str]] = {
+    1: (Verdict.AC, "Accepted"),
+    2: (Verdict.WA, "Wrong Answer"),
+    3: (Verdict.TLE, "Time Limit Exceeded"),
+    4: (Verdict.MLE, "Memory Limit Exceeded"),
+    5: (Verdict.OLE, "Output Limit Exceeded"),
+    6: (Verdict.RE, "Runtime Error"),
+    7: (Verdict.CE, "Compilation Error"),
+    8: (Verdict.PE, "Presentation Error"),
+    9: (Verdict.SYSTEM_ERROR, "System Error"),
+}
+
 _LIGHTOJ_DEFAULT_LANGUAGES: list[LanguageOption] = [
     LanguageOption(id="c", name="C"),
     LanguageOption(id="cpp17", name="C++ 17"),
@@ -89,10 +101,26 @@ def parse_lightoj_submission(
     default_handle: str | None = None,
 ) -> SubmissionResult:
     run_id = str(data.get("submissionId") or data.get("id"))
-    raw_verdict = str(
-        data.get("verdictStr") or data.get("verdict") or data.get("status") or "PENDING"
-    )
-    verdict = _LIGHTOJ_VERDICT_MAP.get(raw_verdict.strip().upper(), Verdict.UNKNOWN)
+
+    status_str = str(data.get("submissionStatusStr") or "").strip().lower()
+    raw_verdict_str = data.get("verdictStr") or data.get("verdict")
+    verdict_id = data.get("verdictId")
+
+    if raw_verdict_str:
+        raw_verdict = str(raw_verdict_str)
+        verdict = _LIGHTOJ_VERDICT_MAP.get(raw_verdict.strip().upper(), Verdict.UNKNOWN)
+    elif status_str and status_str != "judged":
+        raw_verdict = status_str
+        verdict = (
+            Verdict.JUDGING
+            if any(k in status_str for k in ("judg", "run", "compil"))
+            else Verdict.PENDING
+        )
+    elif verdict_id is not None and int(verdict_id) in _LIGHTOJ_VERDICT_ID_MAP:
+        verdict, raw_verdict = _LIGHTOJ_VERDICT_ID_MAP[int(verdict_id)]
+    else:
+        raw_verdict = str(data.get("status") or status_str or "PENDING")
+        verdict = _LIGHTOJ_VERDICT_MAP.get(raw_verdict.strip().upper(), Verdict.UNKNOWN)
 
     prob = data.get("problem") or {}
     slug = (
@@ -105,10 +133,22 @@ def parse_lightoj_submission(
     user = data.get("user") or {}
     handle = user.get("userHandleStr") or user.get("handle") or default_handle
 
-    time_raw = data.get("executionTimeMs") or data.get("timeMs") or data.get("cpuTime")
-    time_ms = int(time_raw) if time_raw is not None else None
+    time_raw = (
+        data.get("maxCpuFloat")
+        if data.get("maxCpuFloat") is not None
+        else data.get("executionTimeMs")
+        if data.get("executionTimeMs") is not None
+        else data.get("timeMs")
+    )
+    time_ms = int(round(float(time_raw))) if time_raw is not None else None
 
-    mem_raw = data.get("memoryKb") or data.get("memoryUsedKb") or data.get("memory")
+    mem_raw = (
+        data.get("maxMemoryInt")
+        if data.get("maxMemoryInt") is not None
+        else data.get("memoryKb")
+        if data.get("memoryKb") is not None
+        else data.get("memoryUsedKb")
+    )
     memory_kb = int(mem_raw) if mem_raw is not None else None
 
     score = float(data["score"]) if data.get("score") is not None else None
@@ -123,9 +163,11 @@ def parse_lightoj_submission(
         time_ms=time_ms,
         memory_kb=memory_kb,
         score=score,
-        language=data.get("languageStr") or data.get("language"),
+        language=data.get("progLangStr") or data.get("languageStr") or data.get("language"),
         compile_info=data.get("compileError") or data.get("compilerMessage"),
-        submitted_at=_parse_iso_dt(data.get("createdAt") or data.get("submittedAt")),
+        submitted_at=_parse_iso_dt(
+            data.get("created_at") or data.get("createdAt") or data.get("submittedAt")
+        ),
         url=f"{_LIGHTOJ_BASE}/submission/{run_id}",
         raw_payload=data,
     )
@@ -245,14 +287,21 @@ class LightOJAdapter(BaseAdapter):
         req: SubmissionRequest,
     ) -> SubmissionReceipt:
         assert isinstance(req.problem, LightOJProblemRef)
+        headers = {
+            **self._headers(state),
+            "Origin": _LIGHTOJ_BASE,
+            "Referer": f"{_LIGHTOJ_BASE}/problem/{req.problem.slug}",
+        }
         resp = await self._http.post(
-            f"{_LIGHTOJ_API}/problem/{req.problem.slug}/submit",
+            f"{_LIGHTOJ_API}/problem/{req.problem.slug}/submission",
             json={
-                "language": req.language_id,
-                "code": req.code,
+                "codeStr": req.code,
+                "progLangStr": req.language_id,
+                "submissionTypeStr": "regular",
+                "customInputStr": "",
             },
             cookies=state.cookies,
-            headers=self._headers(state),
+            headers=headers,
             retry=False,
         )
         for k, v in resp.cookies.items():

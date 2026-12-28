@@ -132,7 +132,12 @@ def parse_hdu_status_html(html: str) -> list[SubmissionResult]:
 
 
 class HDUAdapter(BaseAdapter):
-    """HDU Online Judge (acm.hdu.edu.cn) adapter."""
+    """HDU Online Judge (acm.hdu.edu.cn) adapter.
+
+    Note: HDU has experienced long-standing system issues where authenticated sessions are
+    redirected to /verify.php and cannot complete user verification. When this occurs, the
+    adapter raises ChallengeRequiredError.
+    """
 
     platform = Platform.HDU
     capabilities = frozenset(
