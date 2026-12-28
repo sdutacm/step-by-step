@@ -77,7 +77,7 @@ async function openCreateModal() {
       title: '',
       description: '',
       list_ids: [],
-      user_ids: memberRes.items.map((m) => m.user_id),
+      user_ids: [],
       start_ts: null,
       end_ts: null,
       hide_others_progress: false,
@@ -100,6 +100,7 @@ async function handleCreate() {
       description: form.value.description.trim(),
       list_ids: form.value.list_ids,
       user_ids: form.value.user_ids,
+      include_all_members: form.value.user_ids.length === 0,
       start_at: form.value.start_ts ? new Date(form.value.start_ts).toISOString() : null,
       end_at: form.value.end_ts ? new Date(form.value.end_ts).toISOString() : null,
       hide_others_progress: form.value.hide_others_progress,
@@ -193,7 +194,7 @@ function confirmDelete(plan: PlanSummary) {
             </p>
             <div class="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-[var(--muted-foreground)]">
               <span>{{ p.problem_count }} 题</span>
-              <span>{{ p.member_count }} 人</span>
+              <span>{{ p.member_count }} 人{{ p.include_all_members ? '（全员动态）' : '' }}</span>
               <span v-if="p.end_at">截止 {{ new Date(p.end_at).toLocaleDateString() }}</span>
             </div>
           </div>
@@ -241,13 +242,13 @@ function confirmDelete(plan: PlanSummary) {
             "
           />
         </NFormItem>
-        <NFormItem label="参与成员">
+        <NFormItem label="参与成员（留空 = 动态包含本组织全部成员）">
           <NSelect
             v-model:value="form.user_ids"
             multiple
             filterable
             max-tag-count="responsive"
-            placeholder="默认已全选当前组织正式成员"
+            placeholder="留空表示自动包含组织所有成员（含后续新加入）"
             :options="availableMembers"
           />
         </NFormItem>

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.deps import (
@@ -65,6 +65,11 @@ async def _require_plan_viewer(db: AsyncSession, user: User, plan: Plan) -> bool
     """Return True if viewer is an admin of this plan, False if regular plan member."""
     if await _is_plan_admin(db, user, plan):
         return True
+    if plan.include_all_members:
+        mem = await get_active_membership(db, plan.org_id, user.id)
+        if mem is not None:
+            return False
+        raise AppError(403, "PLAN_ACCESS_DENIED", "你不是该计划所属组织的成员")
     is_member = (
         await db.execute(
             select(PlanMember.user_id).where(
@@ -126,13 +131,25 @@ async def _build_plan_detail(db: AsyncSession, plan: Plan) -> PlanDetailResponse
             .order_by(PlanProblemList.position.asc())
         )
     ).all()
-    member_ids = (
-        await db.execute(
-            select(PlanMember.user_id)
-            .where(PlanMember.plan_id == plan.id)
-            .order_by(PlanMember.user_id.asc())
-        )
-    ).scalars().all()
+    if plan.include_all_members:
+        member_ids = (
+            await db.execute(
+                select(OrgMembership.user_id)
+                .where(
+                    OrgMembership.org_id == plan.org_id,
+                    OrgMembership.status == "active",
+                )
+                .order_by(OrgMembership.user_id.asc())
+            )
+        ).scalars().all()
+    else:
+        member_ids = (
+            await db.execute(
+                select(PlanMember.user_id)
+                .where(PlanMember.plan_id == plan.id)
+                .order_by(PlanMember.user_id.asc())
+            )
+        ).scalars().all()
     return PlanDetailResponse(
         id=plan.id,
         org_id=plan.org_id,
@@ -140,6 +157,7 @@ async def _build_plan_detail(db: AsyncSession, plan: Plan) -> PlanDetailResponse
         description=plan.description,
         start_at=plan.start_at,
         end_at=plan.end_at,
+        include_all_members=plan.include_all_members,
         hide_others_progress=plan.hide_others_progress,
         status=plan.status,
         last_synced_at=plan.last_synced_at,
@@ -163,11 +181,24 @@ async def list_org_plans(
 
     stmt = select(Plan).where(Plan.org_id == org.id)
     if not is_admin:
-        stmt = stmt.join(PlanMember, PlanMember.plan_id == Plan.id).where(
-            PlanMember.user_id == current_user.id
+        stmt = (
+            stmt.outerjoin(
+                PlanMember,
+                (PlanMember.plan_id == Plan.id) & (PlanMember.user_id == current_user.id),
+            )
+            .where(or_(Plan.include_all_members.is_(True), PlanMember.user_id.is_not(None)))
         )
 
     plans = (await db.execute(stmt.order_by(Plan.id.desc()))).scalars().all()
+    org_active_member_count = (
+        await db.execute(
+            select(func.count(OrgMembership.user_id)).where(
+                OrgMembership.org_id == org.id,
+                OrgMembership.status == "active",
+            )
+        )
+    ).scalar_one()
+
     results: list[PlanSummaryResponse] = []
     for p in plans:
         list_count = (
@@ -175,11 +206,14 @@ async def list_org_plans(
                 select(func.count(PlanProblemList.list_id)).where(PlanProblemList.plan_id == p.id)
             )
         ).scalar_one()
-        member_count = (
-            await db.execute(
-                select(func.count(PlanMember.user_id)).where(PlanMember.plan_id == p.id)
-            )
-        ).scalar_one()
+        if p.include_all_members:
+            member_count = org_active_member_count
+        else:
+            member_count = (
+                await db.execute(
+                    select(func.count(PlanMember.user_id)).where(PlanMember.plan_id == p.id)
+                )
+            ).scalar_one()
         problem_count = (
             await db.execute(
                 select(func.count(func.distinct(ProblemListItem.problem_id)))
@@ -195,6 +229,7 @@ async def list_org_plans(
                 description=p.description,
                 start_at=p.start_at,
                 end_at=p.end_at,
+                include_all_members=p.include_all_members,
                 hide_others_progress=p.hide_others_progress,
                 status=p.status,
                 last_synced_at=p.last_synced_at,
@@ -215,7 +250,12 @@ async def create_plan(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> PlanDetailResponse:
     valid_list_ids = await _validate_bindable_lists(db, org.id, payload.list_ids)
-    valid_user_ids = await _validate_org_users(db, org.id, payload.user_ids)
+    include_all = (
+        payload.include_all_members
+        if payload.include_all_members is not None
+        else len(payload.user_ids) == 0
+    )
+    valid_user_ids = [] if include_all else await _validate_org_users(db, org.id, payload.user_ids)
 
     plan = Plan(
         org_id=org.id,
@@ -223,6 +263,7 @@ async def create_plan(
         description=payload.description.strip(),
         start_at=payload.start_at,
         end_at=payload.end_at,
+        include_all_members=include_all,
         hide_others_progress=payload.hide_others_progress,
         created_by=current_user.id,
     )
@@ -279,11 +320,21 @@ async def update_plan(
         for pos, lid in enumerate(valid_list_ids):
             db.add(PlanProblemList(plan_id=plan.id, list_id=lid, position=pos))
 
-    if payload.user_ids is not None:
-        valid_user_ids = await _validate_org_users(db, plan.org_id, payload.user_ids)
+    if payload.include_all_members is True:
+        plan.include_all_members = True
         await db.execute(delete(PlanMember).where(PlanMember.plan_id == plan.id))
-        for uid in valid_user_ids:
-            db.add(PlanMember(plan_id=plan.id, user_id=uid))
+    elif payload.user_ids is not None:
+        if len(payload.user_ids) == 0 and payload.include_all_members is not False:
+            plan.include_all_members = True
+            await db.execute(delete(PlanMember).where(PlanMember.plan_id == plan.id))
+        else:
+            plan.include_all_members = False
+            valid_user_ids = await _validate_org_users(db, plan.org_id, payload.user_ids)
+            await db.execute(delete(PlanMember).where(PlanMember.plan_id == plan.id))
+            for uid in valid_user_ids:
+                db.add(PlanMember(plan_id=plan.id, user_id=uid))
+    elif payload.include_all_members is False:
+        plan.include_all_members = False
 
     plan.updated_at = utcnow()
     await db.commit()

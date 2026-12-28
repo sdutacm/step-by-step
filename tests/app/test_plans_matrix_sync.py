@@ -287,3 +287,88 @@ async def test_manual_sync_cooldown_is_per_platform(
     # Immediate OpenJudge sync succeeds independently (not blocked by SDUT cooldown)
     r3 = await plan_api_client.post("/api/v1/remote/bindings/openjudge/sync")
     assert r3.status_code == 200
+
+
+async def test_plan_include_all_members_picks_up_future_joiners(
+    plan_api_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "superadmin_usernames", "rootadmin")
+
+    alice_id = (
+        await plan_api_client.post(
+            "/api/v1/auth/login", json={"username": "alice", "password": "secret"}
+        )
+    ).json()["id"]
+    bob_id = (
+        await plan_api_client.post(
+            "/api/v1/auth/login", json={"username": "bob", "password": "bobpw"}
+        )
+    ).json()["id"]
+    await plan_api_client.post(
+        "/api/v1/auth/login", json={"username": "rootadmin", "password": "admin-password"}
+    )
+
+    org = Organization(slug="dynamic-org", name="Dynamic Org")
+    prob = Problem(
+        platform="sdut",
+        remote_problem_key="1000",
+        source_label="SDUTOJ",
+        title="A+B",
+        source_url="https://oj.sdutacm.cn/onlinejudge3/problems/1000",
+    )
+    plist = ProblemList(org_id=None, title="Dynamic List", is_builtin=False)
+    db_session.add_all([org, prob, plist])
+    await db_session.flush()
+    # Only Alice is in the org when the plan is created
+    db_session.add_all(
+        [
+            OrgMembership(
+                org_id=org.id,
+                user_id=alice_id,
+                role="member",
+                status="active",
+                display_name="Alice",
+            ),
+            ProblemListItem(list_id=plist.id, problem_id=prob.id, position=0),
+        ]
+    )
+    await db_session.commit()
+
+    # Create plan with empty user_ids -> include_all_members=True
+    plan_resp = await plan_api_client.post(
+        f"/api/v1/orgs/{org.id}/plans",
+        json={"title": "全员动态计划", "list_ids": [plist.id], "user_ids": []},
+    )
+    assert plan_resp.status_code == 201
+    plan_id = plan_resp.json()["id"]
+    assert plan_resp.json()["include_all_members"] is True
+
+    # Matrix initially has 1 member (Alice)
+    m1 = (await plan_api_client.get(f"/api/v1/plans/{plan_id}/matrix")).json()
+    assert [m["user_id"] for m in m1["members"]] == [alice_id]
+
+    # Bob joins the org AFTER the plan was created
+    db_session.add(
+        OrgMembership(
+            org_id=org.id,
+            user_id=bob_id,
+            role="member",
+            status="active",
+            display_name="Bob",
+        )
+    )
+    await db_session.commit()
+
+    # Bob now automatically sees the plan in org plans AND appears in the matrix
+    await plan_api_client.post(
+        "/api/v1/auth/login", json={"username": "bob", "password": "bobpw"}
+    )
+    bob_plans = (await plan_api_client.get(f"/api/v1/orgs/{org.id}/plans")).json()
+    assert len(bob_plans) == 1
+    assert bob_plans[0]["id"] == plan_id
+    assert bob_plans[0]["member_count"] == 2
+
+    m2 = (await plan_api_client.get(f"/api/v1/plans/{plan_id}/matrix")).json()
+    assert {m["user_id"] for m in m2["members"]} == {alice_id, bob_id}

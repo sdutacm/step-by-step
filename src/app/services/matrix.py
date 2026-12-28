@@ -77,29 +77,46 @@ async def build_plan_matrix(
             )
         )
 
-    # 2. Load all plan members
-    member_rows = (
-        await db.execute(
-            select(PlanMember, User, OrgMembership)
-            .join(User, User.id == PlanMember.user_id)
-            .outerjoin(
-                OrgMembership,
-                (OrgMembership.user_id == User.id) & (OrgMembership.org_id == plan.org_id),
+    # 2. Load all plan members (dynamic active org members when include_all_members=True)
+    if plan.include_all_members:
+        raw_members = (
+            await db.execute(
+                select(User, OrgMembership)
+                .join(OrgMembership, OrgMembership.user_id == User.id)
+                .where(
+                    OrgMembership.org_id == plan.org_id,
+                    OrgMembership.status == "active",
+                )
+                .order_by(OrgMembership.student_id.asc(), User.sdut_username.asc())
             )
-            .where(PlanMember.plan_id == plan.id)
-            .order_by(OrgMembership.student_id.asc(), User.sdut_username.asc())
-        )
-    ).all()
+        ).all()
+        member_rows: list[tuple[User, OrgMembership | None]] = [
+            (u, m) for u, m in raw_members
+        ]
+    else:
+        raw_plan_members = (
+            await db.execute(
+                select(PlanMember, User, OrgMembership)
+                .join(User, User.id == PlanMember.user_id)
+                .outerjoin(
+                    OrgMembership,
+                    (OrgMembership.user_id == User.id) & (OrgMembership.org_id == plan.org_id),
+                )
+                .where(PlanMember.plan_id == plan.id)
+                .order_by(OrgMembership.student_id.asc(), User.sdut_username.asc())
+            )
+        ).all()
+        member_rows = [(u, m) for _, u, m in raw_plan_members]
 
     total_member_count = len(member_rows)
-    all_user_ids = [u.id for _, u, _ in member_rows]
+    all_user_ids = [u.id for u, _ in member_rows]
     problem_ids = list(seen_problem_ids)
 
     hide_others = plan.hide_others_progress and not is_admin_viewer
     visible_user_ids = {viewer.id} if hide_others else set(all_user_ids)
 
     members_by_id: dict[int, MatrixMemberRow] = {}
-    for _, user, mem in member_rows:
+    for user, mem in member_rows:
         if user.id not in visible_user_ids:
             continue
         display_name = (
@@ -176,6 +193,7 @@ async def build_plan_matrix(
             description=plan.description,
             start_at=plan.start_at,
             end_at=plan.end_at,
+            include_all_members=plan.include_all_members,
             hide_others_progress=plan.hide_others_progress,
             status=plan.status,
             last_synced_at=plan.last_synced_at,

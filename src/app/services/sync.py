@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.errors import AppError
 from app.db.base import utcnow
 from app.db.models import (
+    OrgMembership,
     Plan,
     PlanMember,
     PlanProblemList,
@@ -235,9 +236,19 @@ async def sync_plan_members(
     if plan is None:
         raise AppError(404, "PLAN_NOT_FOUND", "计划不存在")
 
-    member_ids = (
-        await db.execute(select(PlanMember.user_id).where(PlanMember.plan_id == plan_id))
-    ).scalars().all()
+    if plan.include_all_members:
+        member_ids = (
+            await db.execute(
+                select(OrgMembership.user_id).where(
+                    OrgMembership.org_id == plan.org_id,
+                    OrgMembership.status == "active",
+                )
+            )
+        ).scalars().all()
+    else:
+        member_ids = (
+            await db.execute(select(PlanMember.user_id).where(PlanMember.plan_id == plan_id))
+        ).scalars().all()
     if not member_ids:
         plan.last_synced_at = utcnow()
         await db.commit()

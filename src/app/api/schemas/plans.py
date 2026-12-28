@@ -11,6 +11,7 @@ class PlanCreateRequest(BaseModel):
     description: str = Field(default="", max_length=2000)
     list_ids: list[int] = Field(min_length=1)
     user_ids: list[int] = Field(default_factory=list)
+    include_all_members: bool | None = None
     start_at: datetime | None = None
     end_at: datetime | None = None
     hide_others_progress: bool = False
@@ -21,6 +22,7 @@ class PlanUpdateRequest(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     list_ids: list[int] | None = None
     user_ids: list[int] | None = None
+    include_all_members: bool | None = None
     start_at: datetime | None = None
     end_at: datetime | None = None
     hide_others_progress: bool | None = None
@@ -40,6 +42,7 @@ class PlanSummaryResponse(BaseModel):
     description: str
     start_at: datetime | None
     end_at: datetime | None
+    include_all_members: bool = False
     hide_others_progress: bool
     status: str
     last_synced_at: datetime | None
@@ -56,6 +59,7 @@ class PlanDetailResponse(BaseModel):
     description: str
     start_at: datetime | None
     end_at: datetime | None
+    include_all_members: bool = False
     hide_others_progress: bool
     status: str
     last_synced_at: datetime | None
@@ -105,6 +109,7 @@ class MatrixPlanHeader(BaseModel):
     description: str
     start_at: datetime | None
     end_at: datetime | None
+    include_all_members: bool = False
     hide_others_progress: bool
     status: str
     last_synced_at: datetime | None

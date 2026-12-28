@@ -242,6 +242,7 @@ export interface PlanSummary {
   description: string
   start_at: string | null
   end_at: string | null
+  include_all_members?: boolean
   hide_others_progress: boolean
   status: string
   last_synced_at: string | null
@@ -258,6 +259,7 @@ export interface PlanDetail {
   description: string
   start_at: string | null
   end_at: string | null
+  include_all_members?: boolean
   hide_others_progress: boolean
   status: string
   last_synced_at: string | null
