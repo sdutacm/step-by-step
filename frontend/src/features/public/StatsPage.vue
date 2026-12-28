@@ -67,6 +67,34 @@ function formatCount(n: number): string {
   return Math.abs(n) >= 10_000 ? compactNumber.format(n) : String(n)
 }
 
+function trimDecimal(v: number): string {
+  return String(Number(v.toFixed(1)))
+}
+
+function formatDuration(ms: number): string {
+  if (ms < 1000) return t('stats.duration.ms', { v: ms })
+  const s = ms / 1000
+  if (s < 60) return t('stats.duration.s', { v: trimDecimal(s) })
+  const m = s / 60
+  if (m < 60) return t('stats.duration.min', { v: trimDecimal(m) })
+  const h = m / 60
+  if (h < 24) return t('stats.duration.h', { v: trimDecimal(h) })
+  const d = h / 24
+  if (d < 365) return t('stats.duration.d', { v: trimDecimal(d) })
+  return t('stats.duration.year', { v: trimDecimal(d / 365) })
+}
+
+function formatMemory(kb: number): string {
+  const units = ['KB', 'MB', 'GB', 'TB', 'PB']
+  let value = kb
+  let i = 0
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024
+    i++
+  }
+  return `${i === 0 ? value : trimDecimal(value)} ${units[i]}`
+}
+
 function barHeightPct(val: number): string {
   if (val <= 0) return '0%'
   return `${Math.max(4, Math.round((val / maxDailyTotal.value) * 100))}%`
@@ -182,6 +210,26 @@ onMounted(loadStats)
               </div>
               <div class="mt-1 text-xs tabular-nums text-[var(--muted-foreground)]">
                 {{ t('stats.kpi.recent30d', { n: formatCount(stats.submissions_30d) }) }}
+              </div>
+            </div>
+
+            <div class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-4">
+              <div class="text-xs text-[var(--muted-foreground)]">{{ t('stats.kpi.totalTime') }}</div>
+              <div class="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
+                {{ formatDuration(stats.total_time_ms) }}
+              </div>
+              <div class="mt-1 text-xs text-[var(--muted-foreground)]">
+                {{ t('stats.kpi.totalTimeSub') }}
+              </div>
+            </div>
+
+            <div class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-4">
+              <div class="text-xs text-[var(--muted-foreground)]">{{ t('stats.kpi.totalMemory') }}</div>
+              <div class="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
+                {{ formatMemory(stats.total_memory_kb) }}
+              </div>
+              <div class="mt-1 text-xs text-[var(--muted-foreground)]">
+                {{ t('stats.kpi.totalMemorySub') }}
               </div>
             </div>
           </div>

@@ -450,6 +450,8 @@ export interface PublicStatsOverview {
   total_plans: number
   total_submissions: number
   total_ac_submissions: number
+  total_time_ms: number
+  total_memory_kb: number
   total_solved_pairs: number
   active_users_7d: number
   submissions_7d: number

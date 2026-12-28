@@ -57,7 +57,15 @@ async def _compute_overview(db: AsyncSession) -> PublicStatsOverviewResponse:
     total_problems = (await db.execute(select(func.count(Problem.id)))).scalar_one()
     total_problem_lists = (await db.execute(select(func.count(ProblemList.id)))).scalar_one()
     total_plans = (await db.execute(select(func.count(Plan.id)))).scalar_one()
-    total_submissions = (await db.execute(select(func.count(Submission.id)))).scalar_one()
+    total_submissions, total_time_ms, total_memory_kb = (
+        await db.execute(
+            select(
+                func.count(Submission.id),
+                func.coalesce(func.sum(Submission.time_ms), 0),
+                func.coalesce(func.sum(Submission.memory_kb), 0),
+            )
+        )
+    ).one()
     total_ac_submissions = (
         await db.execute(select(func.count(Submission.id)).where(Submission.verdict == "AC"))
     ).scalar_one()
@@ -161,6 +169,8 @@ async def _compute_overview(db: AsyncSession) -> PublicStatsOverviewResponse:
         total_plans=int(total_plans),
         total_submissions=int(total_submissions),
         total_ac_submissions=int(total_ac_submissions),
+        total_time_ms=int(total_time_ms),
+        total_memory_kb=int(total_memory_kb),
         total_solved_pairs=int(total_solved_pairs),
         active_users_7d=int(active_users_7d),
         submissions_7d=int(submissions_7d),

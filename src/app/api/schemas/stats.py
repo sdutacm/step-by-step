@@ -31,6 +31,8 @@ class PublicStatsOverviewResponse(BaseModel):
     total_plans: int
     total_submissions: int
     total_ac_submissions: int
+    total_time_ms: int
+    total_memory_kb: int
     total_solved_pairs: int
     active_users_7d: int
     submissions_7d: int

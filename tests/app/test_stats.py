@@ -44,6 +44,8 @@ async def test_public_stats_overview_without_auth(
         remote_run_id="r-1",
         source="direct",
         verdict="AC",
+        time_ms=120,
+        memory_kb=2048,
         submitted_at=now,
     )
     sub_wa = Submission(
@@ -53,6 +55,8 @@ async def test_public_stats_overview_without_auth(
         remote_run_id="r-2",
         source="direct",
         verdict="WA",
+        time_ms=30,
+        memory_kb=None,
         submitted_at=now,
     )
     progress = UserProblemProgress(
@@ -78,6 +82,8 @@ async def test_public_stats_overview_without_auth(
     assert data["total_plans"] == 1
     assert data["total_submissions"] == 2
     assert data["total_ac_submissions"] == 1
+    assert data["total_time_ms"] == 150
+    assert data["total_memory_kb"] == 2048
     assert data["total_solved_pairs"] == 1
     assert data["active_users_7d"] == 1
     assert data["submissions_7d"] == 2
