@@ -32,7 +32,7 @@ export function setupAnalytics(router: Router): void {
 
   router.afterEach((to) => {
     window.gtag?.('event', 'page_view', {
-      page_title: to.name ? `Step-by-Step - ${String(to.name)}` : document.title,
+      page_title: document.title,
       page_location: window.location.href,
       page_path: to.fullPath,
     })
