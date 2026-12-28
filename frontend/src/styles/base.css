@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
+/* Make Tailwind's `dark:` follow the app's `.dark` class (set by the theme store) instead of the OS. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 html,
 body,
 #app {

@@ -17,8 +17,10 @@ const zhTW: typeof zhCN = {
   logout: '退出登入',
   selectOrg: '選擇組織',
   theme: {
-    toDark: '切換深色',
-    toLight: '切換淺色',
+    label: '外觀',
+    light: '淺色',
+    dark: '深色',
+    system: '跟隨系統',
   },
 }
 

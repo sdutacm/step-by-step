@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, h, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NAvatar, NButton, NDropdown, NIcon, NSelect, NTooltip } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
@@ -11,6 +11,7 @@ import {
   Link2,
   ListChecks,
   LogOut,
+  Monitor,
   Moon,
   ScrollText,
   Sun,
@@ -19,7 +20,7 @@ import {
 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { LOCALE_LABELS, type Locale } from '@/i18n'
-import { useThemeStore } from '@/stores/theme'
+import { useThemeStore, type ThemePreference } from '@/stores/theme'
 import BrandMark from '@/components/ui/BrandMark.vue'
 
 const route = useRoute()
@@ -33,6 +34,29 @@ const localeOptions = (Object.keys(LOCALE_LABELS) as Locale[]).map((value) => ({
   label: LOCALE_LABELS[value],
   key: value,
 }))
+
+const themeIcons: Record<ThemePreference, Component> = {
+  light: Sun,
+  dark: Moon,
+  system: Monitor,
+}
+
+const themeOptions = computed(() =>
+  (['light', 'dark', 'system'] as ThemePreference[]).map((value) => ({
+    label: t(`shell.theme.${value}`),
+    key: value,
+    icon: () => h(NIcon, null, { default: () => h(themeIcons[value]) }),
+  })),
+)
+
+// Button icon reflects the *effective* appearance in "system" mode.
+const themeButtonIcon = computed(() =>
+  theme.preference === 'system'
+    ? Monitor
+    : theme.isDark
+      ? Moon
+      : Sun,
+)
 
 const orgOptions = computed(() =>
   auth.activeOrgs.map((o) => ({
@@ -155,19 +179,25 @@ function goJoinInvite() {
                 </template>
               </NButton>
             </NDropdown>
-          <NTooltip trigger="hover">
-            <template #trigger>
-              <NButton quaternary size="tiny" @click="theme.toggle">
-                <template #icon>
-                  <NIcon :size="15">
-                    <Sun v-if="theme.isDark" />
-                    <Moon v-else />
-                  </NIcon>
-                </template>
-              </NButton>
-            </template>
-            {{ t(theme.isDark ? 'shell.theme.toLight' : 'shell.theme.toDark') }}
-          </NTooltip>
+          <NDropdown
+            trigger="click"
+            :options="themeOptions"
+            :value="theme.preference"
+            @select="(key: ThemePreference) => theme.setPreference(key)"
+          >
+            <NButton
+              quaternary
+              size="tiny"
+              :aria-label="t('shell.theme.label')"
+              :title="t('shell.theme.label')"
+            >
+              <template #icon>
+                <NIcon :size="15">
+                  <component :is="themeButtonIcon" />
+                </NIcon>
+              </template>
+            </NButton>
+          </NDropdown>
           </div>
         </div>
 

@@ -14,7 +14,9 @@ export default {
   logout: '退出登录',
   selectOrg: '选择组织',
   theme: {
-    toDark: '切换深色',
-    toLight: '切换浅色',
+    label: '外观',
+    light: '浅色',
+    dark: '深色',
+    system: '跟随系统',
   },
 }

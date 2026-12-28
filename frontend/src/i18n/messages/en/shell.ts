@@ -16,8 +16,10 @@ const en: typeof zhCN = {
   logout: 'Sign out',
   selectOrg: 'Select organization',
   theme: {
-    toDark: 'Switch to dark mode',
-    toLight: 'Switch to light mode',
+    label: 'Appearance',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'System',
   },
 }
 
