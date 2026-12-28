@@ -17,6 +17,7 @@ import {
 } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import LoadingState from '@/components/ui/LoadingState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type { OrgMemberList, PlanSummary, ProblemListSummary } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -171,6 +172,8 @@ function confirmDelete(plan: PlanSummary) {
           </NButton>
         </template>
       </EmptyState>
+
+      <LoadingState v-else-if="loading && plans.length === 0" />
 
       <EmptyState
         v-else-if="!loading && plans.length === 0"

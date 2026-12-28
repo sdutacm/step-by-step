@@ -13,6 +13,7 @@ import {
 } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import LoadingState from '@/components/ui/LoadingState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type { OrgInvite } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -89,8 +90,10 @@ async function copyInviteLink(code: string) {
     </PageHeader>
 
     <div class="flex-1 overflow-y-auto px-6 py-4">
+      <LoadingState v-if="loading && invites.length === 0" />
+
       <EmptyState
-        v-if="!loading && invites.length === 0"
+        v-else-if="!loading && invites.length === 0"
         :title="t('invites.empty.title')"
         :description="t('invites.empty.description')"
       >

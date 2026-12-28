@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-vue-next'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import LoadingState from '@/components/ui/LoadingState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type {
   MatrixCell,
@@ -45,7 +46,7 @@ const message = useMessage()
 
 const planId = computed(() => Number(route.params.planId))
 const matrix = ref<PlanMatrix | null>(null)
-const loading = ref(false)
+const loading = ref(true)
 const syncing = ref(false)
 
 // Controls
@@ -159,6 +160,10 @@ const filteredMembers = computed(() => {
     return b.solved_count - a.solved_count || b.on_time_count - a.on_time_count
   })
 })
+
+// Exact total pixel width for table-fixed in transposed view so sticky left offsets never drift:
+// specialty (112) + topic (96) + problem (208) + passRate (96) + members (80 each).
+const transposedTableWidth = computed(() => 112 + 96 + 208 + 96 + filteredMembers.value.length * 80)
 
 function getCell(userId: number, problemId: number): MatrixCell | undefined {
   return matrix.value?.cells[`${userId}:${problemId}`]
@@ -294,19 +299,22 @@ onMounted(loadMatrix)
           </NTag>
         </div>
         <p class="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
-          {{
-            t('matrix.header.stats', {
-              members: matrix?.plan.total_member_count ?? 0,
-              problems: matrix?.problems.length ?? 0,
-            })
-          }}
-          <span v-if="matrix?.plan.last_synced_at">
+          <template v-if="matrix">
             {{
-              t('matrix.header.lastSync', {
-                time: d(new Date(matrix.plan.last_synced_at), 'datetime'),
+              t('matrix.header.stats', {
+                members: matrix.plan.total_member_count,
+                problems: matrix.problems.length,
               })
             }}
-          </span>
+            <span v-if="matrix.plan.last_synced_at">
+              {{
+                t('matrix.header.lastSync', {
+                  time: d(new Date(matrix.plan.last_synced_at), 'datetime'),
+                })
+              }}
+            </span>
+          </template>
+          <span v-else-if="loading">{{ t('common.state.loading') }}</span>
         </p>
       </div>
 
@@ -393,8 +401,10 @@ onMounted(loadMatrix)
 
     <!-- Matrix Viewport -->
     <div class="relative flex-1 overflow-auto bg-[var(--background)]">
+      <LoadingState v-if="loading && !matrix" />
+
       <EmptyState
-        v-if="!loading && (!matrix || filteredProblems.length === 0)"
+        v-else-if="!loading && (!matrix || filteredProblems.length === 0)"
         :title="t('matrix.empty.title')"
         :description="t('matrix.empty.description')"
       />
@@ -643,34 +653,42 @@ onMounted(loadMatrix)
       <!-- TRANSPOSED VIEW: Rows = Problems (2-level vertical hierarchy), Cols = Members -->
       <table
         v-else-if="transposed && matrix"
-        class="border-separate border-spacing-0 text-xs"
+        class="table-fixed border-separate border-spacing-0 text-xs"
+        :style="{ width: `${transposedTableWidth}px` }"
       >
+        <colgroup>
+          <col class="w-[112px]" />
+          <col class="w-[96px]" />
+          <col class="w-[208px]" />
+          <col class="w-[96px]" />
+          <col v-for="m in filteredMembers" :key="`col-${m.user_id}`" class="w-[80px]" />
+        </colgroup>
         <thead>
           <tr>
             <th
-              class="sticky left-0 top-0 z-30 w-28 min-w-28 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-2 text-left font-medium text-[var(--foreground)]"
+              class="sticky left-0 top-0 z-30 w-[112px] border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-2 text-left font-medium text-[var(--foreground)]"
             >
               {{ t('matrix.table.specialty') }}
             </th>
             <th
-              class="sticky left-[112px] top-0 z-30 w-24 min-w-24 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-2 text-left font-medium text-[var(--muted-foreground)]"
+              class="sticky left-[112px] top-0 z-30 w-[96px] border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-2 text-left font-medium text-[var(--muted-foreground)]"
             >
               {{ t('matrix.table.topic') }}
             </th>
             <th
-              class="sticky left-[208px] top-0 z-30 w-52 min-w-52 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-3 py-2 text-left font-medium text-[var(--foreground)]"
+              class="sticky left-[208px] top-0 z-30 w-[208px] border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-3 py-2 text-left font-medium text-[var(--foreground)]"
             >
               {{ t('matrix.table.problem') }}
             </th>
             <th
-              class="sticky left-[416px] top-0 z-30 w-20 min-w-20 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-2 text-right font-medium text-[var(--foreground)]"
+              class="sticky left-[416px] top-0 z-30 w-[96px] border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-2 text-right font-medium text-[var(--foreground)]"
             >
               {{ t('matrix.table.passRate') }}
             </th>
             <th
               v-for="m in filteredMembers"
               :key="m.user_id"
-              class="sticky top-0 z-20 w-20 min-w-20 border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-1.5 py-2 text-center font-medium"
+              class="sticky top-0 z-20 w-[80px] border-b border-r border-[var(--border)] bg-[var(--sidebar)] px-1.5 py-2 text-center font-medium"
             >
               <div class="truncate text-[var(--foreground)]">{{ m.display_name }}</div>
               <div class="text-[10px] font-normal tabular-nums text-[var(--muted-foreground)]">
@@ -748,13 +766,14 @@ onMounted(loadMatrix)
                   </td>
 
                   <td
-                    class="sticky left-[208px] z-10 w-52 min-w-52 border-b border-r border-[var(--border)] bg-[var(--background)] px-3 group-hover:bg-[var(--accent)]"
+                    class="sticky left-[208px] z-10 w-[208px] overflow-hidden border-b border-r border-[var(--border)] bg-[var(--background)] px-3 group-hover:bg-[var(--accent)]"
                   >
                     <RouterLink
                       :to="problemPath(p.source_label, p.remote_problem_key)"
-                      class="flex items-center gap-1.5 truncate text-[var(--foreground)] hover:underline"
+                      :title="p.title"
+                      class="flex min-w-0 items-center gap-1.5 text-[var(--foreground)] hover:underline"
                     >
-                      <span class="font-mono text-[11px] text-[var(--muted-foreground)]">
+                      <span class="shrink-0 font-mono text-[11px] text-[var(--muted-foreground)]">
                         {{ shortProblemKey(p.remote_problem_key) }}
                       </span>
                       <span class="truncate font-medium">{{ p.title }}</span>
@@ -762,7 +781,7 @@ onMounted(loadMatrix)
                   </td>
 
                   <td
-                    class="sticky left-[416px] z-10 w-20 min-w-20 border-b border-r border-[var(--border)] bg-[var(--background)] px-2 text-right tabular-nums text-[var(--muted-foreground)] group-hover:bg-[var(--accent)]"
+                    class="sticky left-[416px] z-10 w-[96px] whitespace-nowrap border-b border-r border-[var(--border)] bg-[var(--background)] px-2 text-right tabular-nums text-[var(--muted-foreground)] group-hover:bg-[var(--accent)]"
                   >
                     {{ p.solved_count }} ({{ passRateText(p.solved_count, matrix.plan.total_member_count) }})
                   </td>

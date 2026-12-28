@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { NButton, NInput, NModal, NSelect, NTag, useDialog, useMessage } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import LoadingState from '@/components/ui/LoadingState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type { ProblemListDetail, ProblemListItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -20,7 +21,7 @@ const dialog = useDialog()
 
 const listId = computed(() => Number(route.params.listId))
 const detail = ref<ProblemListDetail | null>(null)
-const loading = ref(false)
+const loading = ref(true)
 const specialtyFilter = ref<string | null>(null)
 const search = ref('')
 
@@ -147,7 +148,13 @@ onMounted(loadDetail)
   <div class="flex h-full flex-col">
     <PageHeader
       :title="detail?.title || t('lists.detail.title')"
-      :subtitle="detail ? t('lists.detail.subtitle', { count: detail.items.length }) : ''"
+      :subtitle="
+        detail
+          ? t('lists.detail.subtitle', { count: detail.items.length })
+          : loading
+            ? t('common.state.loading')
+            : ''
+      "
     >
       <template #actions>
         <NSelect
@@ -176,8 +183,10 @@ onMounted(loadDetail)
     </PageHeader>
 
     <div class="flex-1 space-y-5 overflow-y-auto px-6 py-4">
+      <LoadingState v-if="loading && !detail" />
+
       <EmptyState
-        v-if="!loading && groupedItems.length === 0"
+        v-else-if="!loading && groupedItems.length === 0"
         :title="t('lists.detail.empty.title')"
         :description="t('lists.detail.empty.description')"
       />

@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { NButton, NForm, NFormItem, NInput, NModal, NTag, useMessage } from 'naive-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import LoadingState from '@/components/ui/LoadingState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type { ProblemListSummary } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -129,6 +130,9 @@ async function handleClone(list: ProblemListSummary) {
     </PageHeader>
 
     <div class="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+      <LoadingState v-if="loading && lists.length === 0" />
+
+      <template v-else>
       <!-- Org Private Lists -->
       <section v-if="auth.currentOrgId">
         <div class="mb-2.5 flex items-center justify-between">
@@ -218,6 +222,7 @@ async function handleClone(list: ProblemListSummary) {
           </div>
         </div>
       </section>
+      </template>
     </div>
 
     <NModal v-model:show="showCreate" preset="card" :title="t('lists.create.title')" class="max-w-md">

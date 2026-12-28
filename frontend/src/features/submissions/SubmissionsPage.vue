@@ -16,6 +16,7 @@ import {
 import { Copy, ExternalLink, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import LoadingState from '@/components/ui/LoadingState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
 import type { SubmissionFeedItem, SubmissionFeedResponse, SubmissionItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -198,8 +199,10 @@ async function copyCode(code: string) {
     </PageHeader>
 
     <div class="flex-1 overflow-y-auto px-6 py-4">
+      <LoadingState v-if="loading && items.length === 0" />
+
       <EmptyState
-        v-if="!loading && items.length === 0"
+        v-else-if="!loading && items.length === 0"
         :title="t('submissions.empty.title')"
         :description="t('submissions.empty.description')"
       />
