@@ -58,6 +58,15 @@ function platformPassRate(ac: number, total: number): string {
   return ((ac / total) * 100).toFixed(1)
 }
 
+const compactNumber = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+
+function formatCount(n: number): string {
+  return Math.abs(n) >= 10_000 ? compactNumber.format(n) : String(n)
+}
+
 function barHeightPct(val: number): string {
   if (val <= 0) return '0%'
   return `${Math.max(4, Math.round((val / maxDailyTotal.value) * 100))}%`
@@ -104,10 +113,10 @@ onMounted(loadStats)
             <div class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-4">
               <div class="text-xs text-[var(--muted-foreground)]">{{ t('stats.kpi.users') }}</div>
               <div class="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
-                {{ stats.total_users }}
+                {{ formatCount(stats.total_users) }}
               </div>
               <div class="mt-1 text-xs tabular-nums text-[var(--muted-foreground)]">
-                {{ t('stats.kpi.active7d', { n: stats.active_users_7d }) }}
+                {{ t('stats.kpi.active7d', { n: formatCount(stats.active_users_7d) }) }}
               </div>
             </div>
 
@@ -116,10 +125,10 @@ onMounted(loadStats)
                 {{ t('stats.kpi.orgsAndPlans') }}
               </div>
               <div class="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
-                {{ stats.total_organizations }}
+                {{ formatCount(stats.total_organizations) }}
               </div>
               <div class="mt-1 text-xs tabular-nums text-[var(--muted-foreground)]">
-                {{ t('stats.kpi.plansCount', { n: stats.total_plans }) }}
+                {{ t('stats.kpi.plansCount', { n: formatCount(stats.total_plans) }) }}
               </div>
             </div>
 
@@ -128,10 +137,10 @@ onMounted(loadStats)
                 {{ t('stats.kpi.problemsAndLists') }}
               </div>
               <div class="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
-                {{ stats.total_problems }}
+                {{ formatCount(stats.total_problems) }}
               </div>
               <div class="mt-1 text-xs tabular-nums text-[var(--muted-foreground)]">
-                {{ t('stats.kpi.listsCount', { n: stats.total_problem_lists }) }}
+                {{ t('stats.kpi.listsCount', { n: formatCount(stats.total_problem_lists) }) }}
               </div>
             </div>
 
@@ -140,12 +149,12 @@ onMounted(loadStats)
                 {{ t('stats.kpi.submissions') }}
               </div>
               <div class="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
-                {{ stats.total_submissions }}
+                {{ formatCount(stats.total_submissions) }}
               </div>
               <div class="mt-1 text-xs tabular-nums text-[var(--muted-foreground)]">
                 {{
                   t('stats.kpi.acAndRate', {
-                    ac: stats.total_ac_submissions,
+                    ac: formatCount(stats.total_ac_submissions),
                     rate: overallPassRate,
                   })
                 }}
@@ -157,7 +166,7 @@ onMounted(loadStats)
                 {{ t('stats.kpi.solvedPairs') }}
               </div>
               <div class="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
-                {{ stats.total_solved_pairs }}
+                {{ formatCount(stats.total_solved_pairs) }}
               </div>
               <div class="mt-1 text-xs text-[var(--muted-foreground)]">
                 {{ t('stats.kpi.solvedPairsSub') }}
@@ -169,10 +178,10 @@ onMounted(loadStats)
                 {{ t('stats.kpi.recentSubmissions') }}
               </div>
               <div class="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
-                {{ stats.submissions_7d }}
+                {{ formatCount(stats.submissions_7d) }}
               </div>
               <div class="mt-1 text-xs tabular-nums text-[var(--muted-foreground)]">
-                {{ t('stats.kpi.recent30d', { n: stats.submissions_30d }) }}
+                {{ t('stats.kpi.recent30d', { n: formatCount(stats.submissions_30d) }) }}
               </div>
             </div>
           </div>
@@ -233,8 +242,8 @@ onMounted(loadStats)
                   {{
                     t('stats.trend.tooltip', {
                       date: point.date,
-                      total: point.total,
-                      ac: point.ac,
+                      total: formatCount(point.total),
+                      ac: formatCount(point.ac),
                     })
                   }}
                 </NTooltip>
@@ -275,8 +284,13 @@ onMounted(loadStats)
                       {{ platformDisplayName(item.platform) }}
                     </span>
                     <span class="tabular-nums text-[var(--muted-foreground)]">
-                      {{ t('stats.platforms.problems', { n: item.problem_count }) }} ·
-                      {{ t('stats.platforms.submissions', { n: item.submission_count }) }} ·
+                      {{ t('stats.platforms.problems', { n: formatCount(item.problem_count) }) }} ·
+                      {{
+                        t('stats.platforms.submissions', {
+                          n: formatCount(item.submission_count),
+                        })
+                      }}
+                      ·
                       {{
                         t('stats.platforms.passRate', {
                           rate: platformPassRate(item.ac_count, item.submission_count),
@@ -316,7 +330,7 @@ onMounted(loadStats)
                       {{ item.verdict }}
                     </span>
                     <span class="tabular-nums text-[var(--muted-foreground)]">
-                      {{ item.count }} ({{
+                      {{ formatCount(item.count) }} ({{
                         totalVerdictCount > 0
                           ? ((item.count / totalVerdictCount) * 100).toFixed(1)
                           : '0.0'
