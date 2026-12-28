@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -8,6 +8,7 @@ import {
   NFormItem,
   NInput,
   NModal,
+  NPagination,
   NSwitch,
   NTag,
   useDialog,
@@ -16,7 +17,7 @@ import {
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { api, ApiError, apiErrorText } from '@/api/client'
-import type { OrgItem } from '@/api/types'
+import type { OrgItem, OrgList } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -26,6 +27,9 @@ const dialog = useDialog()
 const { t } = useI18n()
 
 const orgs = ref<OrgItem[]>([])
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
 const loading = ref(false)
 const showCreate = ref(false)
 const creating = ref(false)
@@ -34,7 +38,17 @@ const form = ref({ slug: '', name: '', description: '' })
 async function loadOrgs() {
   loading.value = true
   try {
-    orgs.value = await api.get<OrgItem[]>('/orgs')
+    const params = new URLSearchParams({
+      page: String(page.value),
+      page_size: String(pageSize.value),
+    })
+    const res = await api.get<OrgList>(`/orgs?${params}`)
+    if (res.items.length === 0 && res.total > 0 && page.value > 1) {
+      page.value = Math.ceil(res.total / pageSize.value)
+      return
+    }
+    orgs.value = res.items
+    total.value = res.total
   } catch (err) {
     message.error(err instanceof ApiError ? apiErrorText(err) : t('orgs.loadFailed'))
   } finally {
@@ -100,7 +114,7 @@ function openOrgMembers(org: OrgItem) {
   router.push('/members')
 }
 
-onMounted(loadOrgs)
+watch([page, pageSize], loadOrgs, { immediate: true })
 </script>
 
 <template>
@@ -181,6 +195,17 @@ onMounted(loadOrgs)
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <div v-if="total > pageSize" class="mt-4 flex justify-end">
+        <NPagination
+          v-model:page="page"
+          v-model:page-size="pageSize"
+          :item-count="total"
+          size="small"
+          show-size-picker
+          :page-sizes="[20, 50, 100, 200]"
+        />
       </div>
     </div>
 

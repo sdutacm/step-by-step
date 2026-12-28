@@ -26,6 +26,7 @@ from app.api.schemas.orgs import (
     InviteUpdateRequest,
     MemberPlatformBinding,
     OrgCreateRequest,
+    OrgListResponse,
     OrgMemberAddRequest,
     OrgMemberListResponse,
     OrgMemberResponse,
@@ -88,14 +89,24 @@ async def _org_to_response(
     )
 
 
-@router.get("/orgs", response_model=list[OrgResponse])
+@router.get("/orgs", response_model=OrgListResponse)
 async def list_orgs(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> list[OrgResponse]:
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=200),
+) -> OrgListResponse:
     if current_user.is_superadmin:
+        total = (
+            await db.execute(select(func.count(Organization.id)))
+        ).scalar_one()
         orgs = (
-            await db.execute(select(Organization).order_by(Organization.id.asc()))
+            await db.execute(
+                select(Organization)
+                .order_by(Organization.id.asc())
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            )
         ).scalars().all()
         memberships = (
             await db.execute(
@@ -106,21 +117,33 @@ async def list_orgs(
             )
         ).scalars().all()
         role_map = {m.org_id: m.role for m in memberships}
-        return [await _org_to_response(db, org, role_map.get(org.id, "superadmin")) for org in orgs]
+        items = [
+            await _org_to_response(db, org, role_map.get(org.id, "superadmin"))
+            for org in orgs
+        ]
+        return OrgListResponse(items=items, total=total, page=page, page_size=page_size)
 
+    base_stmt = (
+        select(Organization, OrgMembership)
+        .join(OrgMembership, OrgMembership.org_id == Organization.id)
+        .where(
+            OrgMembership.user_id == current_user.id,
+            OrgMembership.status == "active",
+            Organization.is_active.is_(True),
+        )
+    )
+    total = (
+        await db.execute(select(func.count()).select_from(base_stmt.subquery()))
+    ).scalar_one()
     rows = (
         await db.execute(
-            select(Organization, OrgMembership)
-            .join(OrgMembership, OrgMembership.org_id == Organization.id)
-            .where(
-                OrgMembership.user_id == current_user.id,
-                OrgMembership.status == "active",
-                Organization.is_active.is_(True),
-            )
-            .order_by(Organization.id.asc())
+            base_stmt.order_by(Organization.id.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
         )
     ).all()
-    return [await _org_to_response(db, org, mem.role) for org, mem in rows]
+    items = [await _org_to_response(db, org, mem.role) for org, mem in rows]
+    return OrgListResponse(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.post("/orgs", response_model=OrgResponse, status_code=201)

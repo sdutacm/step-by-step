@@ -31,6 +31,13 @@ class OrgResponse(BaseModel):
     created_at: datetime
 
 
+class OrgListResponse(BaseModel):
+    items: list[OrgResponse]
+    total: int
+    page: int
+    page_size: int
+
+
 class MemberPlatformBinding(BaseModel):
     platform: str
     handle: str | None

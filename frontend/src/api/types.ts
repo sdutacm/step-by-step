@@ -42,6 +42,13 @@ export interface OrgItem {
   created_at: string
 }
 
+export interface OrgList {
+  items: OrgItem[]
+  total: number
+  page: number
+  page_size: number
+}
+
 export interface MemberPlatformBinding {
   platform: string
   handle: string | null

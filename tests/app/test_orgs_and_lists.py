@@ -84,6 +84,65 @@ async def test_org_lifecycle_invites_and_member_management(
     assert forbid_active.status_code == 403
 
 
+async def test_org_and_member_pagination(
+    api_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "superadmin_usernames", "rootadmin")
+    await _login(api_client, "alice", "secret")
+    await _login(api_client, "rootadmin", "admin-password")
+
+    org_ids = []
+    for i in range(3):
+        resp = await api_client.post(
+            "/api/v1/orgs", json={"slug": f"org-{i}", "name": f"Org {i}"}
+        )
+        assert resp.status_code == 201
+        org_ids.append(resp.json()["id"])
+
+    first = await api_client.get("/api/v1/orgs", params={"page": 1, "page_size": 2})
+    assert first.status_code == 200
+    body = first.json()
+    assert body["total"] == 3
+    assert body["page"] == 1
+    assert body["page_size"] == 2
+    assert [o["id"] for o in body["items"]] == org_ids[:2]
+
+    second = await api_client.get("/api/v1/orgs", params={"page": 2, "page_size": 2})
+    assert [o["id"] for o in second.json()["items"]] == org_ids[2:]
+
+    # Non-superadmin paginated list only includes own active orgs
+    for oid in org_ids[:2]:
+        await api_client.post(
+            f"/api/v1/orgs/{oid}/members",
+            json={"sdut_username": "alice", "role": "member"},
+        )
+    await _login(api_client, "alice", "secret")
+    mine = await api_client.get("/api/v1/orgs", params={"page": 2, "page_size": 1})
+    assert mine.status_code == 200
+    assert mine.json()["total"] == 2
+    assert [o["id"] for o in mine.json()["items"]] == [org_ids[1]]
+
+    # Members pagination (alice + u1, u2, u3 in org 0)
+    await _login(api_client, "rootadmin", "admin-password")
+    oid = org_ids[0]
+    for name in ("u1", "u2", "u3"):
+        resp = await api_client.post(
+            f"/api/v1/orgs/{oid}/members",
+            json={"sdut_username": name, "role": "member"},
+        )
+        assert resp.status_code == 201
+
+    m_page = await api_client.get(
+        f"/api/v1/orgs/{oid}/members", params={"page": 2, "page_size": 3}
+    )
+    assert m_page.status_code == 200
+    m_body = m_page.json()
+    assert m_body["total"] == 4
+    assert len(m_body["items"]) == 1
+    assert m_body["items"][0]["sdut_username"] == "u3"
+
+
 async def test_batch_member_import_csv_and_xlsx(
     api_client: httpx.AsyncClient,
     db_session: AsyncSession,

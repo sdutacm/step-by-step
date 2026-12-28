@@ -8,6 +8,7 @@ import {
   NFormItem,
   NInput,
   NModal,
+  NPagination,
   NSelect,
   NTag,
   useDialog,
@@ -26,6 +27,8 @@ const { t } = useI18n()
 
 const members = ref<OrgMember[]>([])
 const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
 const loading = ref(false)
 const search = ref('')
 const statusFilter = ref<string | null>(null)
@@ -55,10 +58,17 @@ async function loadMembers() {
   if (!orgId.value) return
   loading.value = true
   try {
-    const params = new URLSearchParams({ page: '1', page_size: '200' })
+    const params = new URLSearchParams({
+      page: String(page.value),
+      page_size: String(pageSize.value),
+    })
     if (statusFilter.value) params.set('status', statusFilter.value)
     if (search.value.trim()) params.set('search', search.value.trim())
     const res = await api.get<OrgMemberList>(`/orgs/${orgId.value}/members?${params}`)
+    if (res.items.length === 0 && res.total > 0 && page.value > 1) {
+      page.value = Math.ceil(res.total / pageSize.value)
+      return
+    }
     members.value = res.items
     total.value = res.total
   } catch (err) {
@@ -68,7 +78,20 @@ async function loadMembers() {
   }
 }
 
-watch([orgId, statusFilter], loadMembers, { immediate: true })
+watch(
+  [orgId, statusFilter],
+  () => {
+    if (page.value !== 1) page.value = 1
+    else loadMembers()
+  },
+  { immediate: true },
+)
+watch([page, pageSize], loadMembers)
+
+function searchMembers() {
+  if (page.value === 1) loadMembers()
+  else page.value = 1
+}
 
 async function updateMember(m: OrgMember, patch: Record<string, unknown>) {
   if (!orgId.value) return
@@ -199,8 +222,8 @@ async function handleCommitImport() {
           :placeholder="t('members.searchPlaceholder')"
           clearable
           class="w-52"
-          @keyup.enter="loadMembers"
-          @clear="loadMembers"
+          @keyup.enter="searchMembers"
+          @clear="searchMembers"
         />
         <NSelect
           v-model:value="statusFilter"
@@ -347,6 +370,17 @@ async function handleCommitImport() {
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <div v-if="total > pageSize" class="mt-4 flex justify-end">
+        <NPagination
+          v-model:page="page"
+          v-model:page-size="pageSize"
+          :item-count="total"
+          size="small"
+          show-size-picker
+          :page-sizes="[20, 50, 100, 200]"
+        />
       </div>
     </div>
 
