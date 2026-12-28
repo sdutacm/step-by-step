@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.logging import log
 from app.db.base import utcnow
 from app.db.models import ScrapeLog
-
-logger = logging.getLogger(__name__)
 
 
 def add_scrape_log(
@@ -24,8 +22,13 @@ def add_scrape_log(
     detail: dict[str, Any] | None = None,
     user_id: int | None = None,
 ) -> ScrapeLog:
-    """Attach a ScrapeLog record to the current DB session (committed with caller)."""
-    log = ScrapeLog(
+    """Attach a ScrapeLog record to the current DB session (committed with caller).
+
+    Also emits a diagnostic log line with the same fields, so every sync/submit
+    outcome lands in both the admin audit table and the log file without callers
+    having to log twice.
+    """
+    entry = ScrapeLog(
         category=category,
         platform=platform,
         target=target[:128],
@@ -37,5 +40,17 @@ def add_scrape_log(
         user_id=user_id,
         created_at=utcnow(),
     )
-    db.add(log)
-    return log
+    db.add(entry)
+    log.log(
+        "WARNING" if status == "failed" else "INFO",
+        "scrape [{category}] {platform} {target} -> {status} in {duration_ms}ms: {summary}",
+        category=category,
+        platform=platform,
+        target=target[:128],
+        status=status,
+        duration_ms=duration_ms,
+        summary=summary,
+    )
+    if error:
+        log.debug("scrape error detail: {}", error[:500])
+    return entry

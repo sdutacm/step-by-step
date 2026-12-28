@@ -20,24 +20,40 @@ from app.api.routers import (
 )
 from app.config import settings
 from app.core.errors import register_exception_handlers
+from app.core.logging import log, setup_logging
+from app.core.middleware import RequestContextMiddleware
 from app.services.judge import recover_pending_submissions
 from app.services.sync import periodic_sync_loop
 
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # Configured here rather than at import: tests and scripts import this module for
+    # create_app(), and only a real server start should open sinks.
+    setup_logging(
+        level=settings.log_level,
+        log_dir=settings.log_dir if settings.log_file_enabled else None,
+        retention_days=settings.log_retention_days,
+        diagnose=settings.log_diagnose,
+    )
     bg_task: asyncio.Task[None] | None = None
     try:
         await recover_pending_submissions()
         bg_task = asyncio.create_task(periodic_sync_loop())
+        log.info("startup complete: background sync and verdict polling are running")
     except Exception:
-        # Allow app startup even if DB is not yet migrated (e.g. health check)
+        # Allow app startup even if DB is not yet migrated (e.g. health check),
+        # but never silently: without this line a broken DB looks like a healthy app.
+        log.opt(exception=True).error(
+            "startup recovery failed; serving without background sync/polling"
+        )
         bg_task = None
     try:
         yield
     finally:
         if bg_task is not None and not bg_task.done():
             bg_task.cancel()
+        log.info("shutdown complete")
 
 
 def create_app(*, enable_lifespan: bool = False) -> FastAPI:
@@ -54,6 +70,8 @@ def create_app(*, enable_lifespan: bool = False) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Added last => outermost, so every request (incl. CORS preflight) gets an id + access line.
+    app.add_middleware(RequestContextMiddleware)
 
     register_exception_handlers(app)
 

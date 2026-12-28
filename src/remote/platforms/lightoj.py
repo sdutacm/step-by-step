@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -31,6 +32,8 @@ from remote.models import (
 _LIGHTOJ_BASE = "https://lightoj.com"
 _LIGHTOJ_API = f"{_LIGHTOJ_BASE}/api/v1"
 _LIGHTOJ_HEADERS = {"Accept": "application/json"}
+
+logger = logging.getLogger(__name__)
 
 _LIGHTOJ_VERDICT_MAP: dict[str, Verdict] = {
     "PENDING": Verdict.PENDING,
@@ -229,7 +232,7 @@ class LightOJAdapter(BaseAdapter):
         try:
             body = resp.json()
         except Exception:
-            pass
+            logger.debug("LightOJ login returned non-JSON (status=%s)", resp.status_code)
 
         if resp.status_code >= 400 or (isinstance(body, dict) and body.get("success") is False):
             self._check_error(resp.status_code, body)
@@ -268,6 +271,7 @@ class LightOJAdapter(BaseAdapter):
         try:
             body = resp.json()
         except Exception:
+            logger.debug("LightOJ /user returned non-JSON (status=%s)", resp.status_code)
             return False
         if not isinstance(body, dict) or body.get("success") is False:
             return False

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.errors import AppError
+from app.core.logging import user_id_ctx
 from app.core.security import decode_access_token
 from app.db.models import Organization, OrgMembership, User
 from app.db.session import get_db
@@ -28,6 +29,8 @@ async def get_current_user(
     if user is None or user.status != "active":
         raise AppError(401, "INVALID_SESSION", "账号不可用或会话已失效")
 
+    # Attach to the request's log context (access line + any later log in this request).
+    user_id_ctx.set(user.id)
     return user
 
 

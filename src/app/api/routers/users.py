@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import time
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -22,6 +21,7 @@ from app.api.schemas.users import (
     UserProfileResponse,
 )
 from app.core.errors import AppError
+from app.core.logging import log
 from app.db.models import (
     Organization,
     OrgMembership,
@@ -36,7 +36,6 @@ from app.services.remote_factory import AdapterFactory
 from remote.models import Platform, Verdict
 from remote.platforms.codeforces import CodeforcesAdapter
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/users", tags=["users"])
 
 _CN_TZ = timezone(timedelta(hours=8))
@@ -95,8 +94,10 @@ async def _fetch_cf_profile_cached(
             return None
         async with adapter:
             raw = await adapter.get_user_rating_profile(str(user_id))
-    except Exception as exc:
-        logger.warning("Failed to fetch CF rating profile for user %s: %s", user_id, exc)
+    except Exception:
+        log.opt(exception=True).warning(
+            "failed to fetch CF rating profile for user {}; falling back to cache", user_id
+        )
         return cached[1] if cached is not None else None
 
     points: list[CFRatingPoint] = []

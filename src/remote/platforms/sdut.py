@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -32,6 +33,8 @@ from remote.models import (
 
 _SDUT_BASE = "https://oj.sdutacm.cn/onlinejudge3"
 _SDUT_API = f"{_SDUT_BASE}/api"
+
+logger = logging.getLogger(__name__)
 
 # Verified against SDUT OnlineJudge3 ESolutionResult enum
 _SDUT_RESULT_MAP: dict[int, tuple[Verdict, str]] = {
@@ -213,6 +216,7 @@ class SDUTAdapter(BaseAdapter):
         try:
             body = resp.json()
         except Exception:
+            logger.debug("SDUT getSession returned non-JSON (status=%s)", resp.status_code)
             return False
         data = body.get("data") if isinstance(body, dict) else None
         if isinstance(data, dict) and data.get("userId") is not None:

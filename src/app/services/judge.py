@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import time
 from collections import defaultdict
 from datetime import timedelta
@@ -12,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import AppError
+from app.core.logging import log
 from app.db.base import utcnow
 from app.db.models import Problem, RemoteSession, Submission
 from app.db.session import async_session_factory
@@ -20,8 +20,6 @@ from app.services.remote_factory import AdapterFactory, default_adapter_factory,
 from app.services.scrape_log import add_scrape_log
 from remote.exceptions import RemoteError, SessionExpiredError, UnsupportedOperationError
 from remote.models import Capability, Platform, SubmissionRequest, SubmissionResult, Verdict
-
-logger = logging.getLogger(__name__)
 
 
 class SubmissionEventBus:
@@ -123,7 +121,7 @@ async def _poll_submission_task(
                 event_bus.publish(submission_id, "status", _status_payload(updated))
 
         async with adapter:
-            await adapter.wait_for_verdict(
+            result = await adapter.wait_for_verdict(
                 str(user_id),
                 remote_run_id,
                 problem=problem_ref,
@@ -132,15 +130,33 @@ async def _poll_submission_task(
                 on_update=on_update,
             )
 
+        log.info(
+            "verdict final: submission={} platform={} run_id={} verdict={}",
+            submission_id,
+            platform.value,
+            remote_run_id,
+            result.verdict.value,
+        )
         event_bus.publish(submission_id, "done", {"submission_id": submission_id})
     except TimeoutError:
+        log.warning(
+            "verdict polling timed out: submission={} platform={} run_id={}",
+            submission_id,
+            platform.value,
+            remote_run_id,
+        )
         event_bus.publish(
             submission_id,
             "done",
             {"submission_id": submission_id, "timed_out": True},
         )
     except Exception as exc:
-        logger.warning("Verdict polling failed for submission %s: %s", submission_id, exc)
+        log.opt(exception=True).warning(
+            "verdict polling failed: submission={} platform={} run_id={}",
+            submission_id,
+            platform.value,
+            remote_run_id,
+        )
         event_bus.publish(
             submission_id,
             "done",
@@ -319,4 +335,5 @@ async def recover_pending_submissions(
             session_factory=session_factory,
             adapter_factory=adapter_factory,
         )
+    log.info("recovered {} pending submission(s) for verdict polling", len(pending_ids))
     return len(pending_ids)

@@ -34,3 +34,13 @@ def register_exception_handlers(app: FastAPI) -> None:
                 }
             },
         )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected(_request: Request, _exc: Exception) -> JSONResponse:
+        # The traceback is logged by RequestContextMiddleware (which still has the
+        # request context); here we only make sure the client gets JSON, not Starlette's
+        # plain-text "Internal Server Error".
+        return JSONResponse(
+            status_code=500,
+            content={"error": {"code": "INTERNAL_ERROR", "message": "服务器内部错误"}},
+        )

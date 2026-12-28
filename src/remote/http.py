@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import random
 import shlex
 import time
@@ -36,6 +37,8 @@ _CHALLENGE_MARKERS = (
 )
 
 _IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+logger = logging.getLogger(__name__)
 
 
 def _parse_cookie_string(raw: str) -> dict[str, str]:
@@ -205,6 +208,7 @@ class AsyncHttpClient:
 
         last_error: Exception | None = None
         for attempt in range(max_attempts):
+            started = time.perf_counter()
             try:
                 async with self._limiter.acquire():
                     response = await self._client.request(
@@ -224,11 +228,38 @@ class AsyncHttpClient:
                     detail=str(exc),
                 )
                 if attempt + 1 < max_attempts:
-                    await asyncio.sleep(self._compute_backoff(attempt))
+                    delay = self._compute_backoff(attempt)
+                    logger.warning(
+                        "HTTP %s %s attempt %d/%d failed (%s); retrying in %.2fs",
+                        upper_method,
+                        url,
+                        attempt + 1,
+                        max_attempts,
+                        exc,
+                        delay,
+                    )
+                    await asyncio.sleep(delay)
                     continue
                 raise last_error from exc
 
+            # URL only (params/cookies/headers never logged); CF passes signed params separately.
+            logger.debug(
+                "HTTP %s %s -> %s in %.0fms (attempt %d/%d)",
+                upper_method,
+                url,
+                response.status_code,
+                (time.perf_counter() - started) * 1000,
+                attempt + 1,
+                max_attempts,
+            )
+
             if raise_on_challenge and is_challenge_response(response):
+                logger.warning(
+                    "HTTP %s %s -> %s anti-bot challenge detected",
+                    upper_method,
+                    url,
+                    response.status_code,
+                )
                 raise ChallengeRequiredError(
                     "Upstream returned an anti-bot or CAPTCHA challenge",
                     platform=self.platform,
@@ -243,7 +274,15 @@ class AsyncHttpClient:
                     retry_after=retry_after,
                 )
                 if attempt + 1 < max_attempts:
-                    await asyncio.sleep(self._compute_backoff(attempt, retry_after))
+                    delay = self._compute_backoff(attempt, retry_after)
+                    logger.warning(
+                        "HTTP %s %s -> 429 rate limited (Retry-After=%s); retrying in %.2fs",
+                        upper_method,
+                        url,
+                        retry_after,
+                        delay,
+                    )
+                    await asyncio.sleep(delay)
                     continue
                 raise last_error
 
@@ -254,7 +293,15 @@ class AsyncHttpClient:
                     status_code=response.status_code,
                 )
                 if attempt + 1 < max_attempts:
-                    await asyncio.sleep(self._compute_backoff(attempt))
+                    delay = self._compute_backoff(attempt)
+                    logger.warning(
+                        "HTTP %s %s -> %s upstream error; retrying in %.2fs",
+                        upper_method,
+                        url,
+                        response.status_code,
+                        delay,
+                    )
+                    await asyncio.sleep(delay)
                     continue
                 raise last_error
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import logging
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
@@ -37,6 +38,8 @@ from remote.models import (
 from remote.store import CredentialProvider, SessionStore
 
 T = TypeVar("T")
+
+logger = logging.getLogger(__name__)
 
 
 class BaseAdapter(ABC):
@@ -220,10 +223,16 @@ class BaseAdapter(ABC):
         try:
             result = await operation(state)
         except SessionExpiredError:
+            logger.warning(
+                "[%s] session expired for user=%s, attempting re-login",
+                self.platform.value,
+                user_id,
+            )
             refreshed = await self._refresh_session(key, state)
             result = await operation(refreshed)
             refreshed.updated_at = utcnow()
             await self._store.save(refreshed)
+            logger.info("[%s] session refreshed for user=%s", self.platform.value, user_id)
             return result
 
         state.updated_at = utcnow()

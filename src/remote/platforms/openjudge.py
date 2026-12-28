@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import logging
 import re
 from datetime import datetime
 from typing import Any
@@ -34,6 +35,8 @@ from remote.models import (
 )
 
 _OPENJUDGE_BASE = "http://bailian.openjudge.cn"
+
+logger = logging.getLogger(__name__)
 
 _OPENJUDGE_LANGUAGES: list[LanguageOption] = [
     LanguageOption(id="G++", name="G++"),
@@ -353,6 +356,7 @@ class OpenJudgeAdapter(BaseAdapter):
             except SubmissionRejectedError:
                 raise
             except Exception:
+                logger.debug("OpenJudge submit response was not JSON; falling back to raw body")
                 redirect_target = resp.text
 
         m_id = re.search(r"/solution/(\d+)", redirect_target)

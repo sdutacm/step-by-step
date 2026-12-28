@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     cors_origins: str = Field(default="http://localhost:5173", alias="CORS_ORIGINS")
     steps_dir: Path = Field(default=Path("steps"), alias="STEPS_DIR")
 
+    log_level: str = Field(default="INFO", alias="LOG_LEVEL")
+    log_file_enabled: bool = Field(default=True, alias="LOG_FILE_ENABLED")
+    log_dir: Path = Field(default=Path("logs"), alias="LOG_DIR")
+    log_retention_days: int = Field(default=30, alias="LOG_RETENTION_DAYS")
+    # diagnose=True prints variable values in tracebacks; never enable where credentials are real.
+    log_diagnose: bool = Field(default=False, alias="LOG_DIAGNOSE")
+
     @property
     def superadmin_username_set(self) -> set[str]:
         return {

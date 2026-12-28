@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from typing import Any
 
 import httpx2
 import pytest
@@ -49,7 +50,7 @@ async def test_rate_limiter_enforces_min_interval() -> None:
 
 
 @pytest.mark.asyncio
-async def test_http_client_retries_get_on_5xx_then_succeeds() -> None:
+async def test_http_client_retries_get_on_5xx_then_succeeds(log_messages: list[Any]) -> None:
     calls = 0
 
     def handler(request: httpx2.Request) -> httpx2.Response:
@@ -68,6 +69,34 @@ async def test_http_client_retries_get_on_5xx_then_succeeds() -> None:
         resp = await client.get("https://example.test/api")
         assert resp.status_code == 200
         assert calls == 3
+
+    # stdlib logging from remote.http is bridged into loguru and carries the retry context
+    warnings = [m for m in log_messages if m.record["level"].name == "WARNING"]
+    assert len(warnings) == 2
+    assert all("GET https://example.test/api" in str(m) for m in warnings)
+    assert all("retrying in" in str(m) for m in warnings)
+
+
+@pytest.mark.asyncio
+async def test_http_logs_never_contain_cookies(log_messages: list[Any]) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("boom")
+
+    cfg = PlatformConfig(min_interval_sec=0.0, max_retries=1, retry_base_delay=0.0)
+    async with AsyncHttpClient(
+        Platform.SDUT,
+        cfg,
+        transport=httpx2.MockTransport(handler),
+    ) as client:
+        with pytest.raises(NetworkError):
+            await client.get(
+                "https://example.test/api",
+                cookies={"EGG_SESS": "top-secret-cookie"},
+                headers={"Authorization": "Bearer top-secret-token"},
+            )
+
+    assert log_messages, "expected retry warning to be logged"
+    assert all("top-secret" not in str(m) for m in log_messages)
 
 
 @pytest.mark.asyncio

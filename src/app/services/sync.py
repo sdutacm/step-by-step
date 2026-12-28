@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import time
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -10,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import AppError
+from app.core.logging import log
 from app.db.base import utcnow
 from app.db.models import (
     OrgMembership,
@@ -34,8 +34,6 @@ from remote.models import (
     SubmissionResult,
     Verdict,
 )
-
-logger = logging.getLogger(__name__)
 
 _MANUAL_SYNC_COOLDOWN_SEC = 60.0
 _LAST_USER_SYNC_MONO: dict[tuple[int, str], float] = {}
@@ -232,7 +230,8 @@ async def sync_user_platform(
             continue
         try:
             _plat, remote_key = ref_to_key(item.problem)
-        except ValueError:
+        except ValueError as exc:
+            log.debug("skip submission with unsupported problem ref: {}", exc)
             continue
         prob = prob_by_key.get(remote_key)
         if prob is None:
@@ -390,8 +389,19 @@ async def sync_plan_members(
             synced_user_ids.add(uid)
         except AppError as exc:
             stats.errors.append(f"user={uid} platform={plat_str}: {exc.message}")
+            log.warning(
+                "plan {} sync skipped user={} platform={}: {} {}",
+                plan_id,
+                uid,
+                plat_str,
+                exc.code,
+                exc.message,
+            )
         except Exception as exc:
             stats.errors.append(f"user={uid} platform={plat_str}: {exc}")
+            log.opt(exception=True).warning(
+                "plan {} sync failed for user={} platform={}", plan_id, uid, plat_str
+            )
 
     stats.synced_users = len(synced_user_ids)
     plan.last_synced_at = utcnow()
@@ -425,6 +435,7 @@ async def periodic_sync_loop(
     interval_seconds: float = 900.0,
 ) -> None:
     """Background loop syncing active plans every 15 minutes."""
+    log.info("periodic sync loop started (interval={}s)", interval_seconds)
     while True:
         await asyncio.sleep(interval_seconds)
         try:
@@ -442,5 +453,5 @@ async def periodic_sync_loop(
                     )
         except asyncio.CancelledError:
             raise
-        except Exception as exc:
-            logger.warning("Periodic plan sync failed: %s", exc)
+        except Exception:
+            log.opt(exception=True).error("periodic plan sync failed")

@@ -31,6 +31,20 @@ pnpm dev
 ```
 访问 `http://localhost:5173`，直接使用 SDUTOJ 账号密码登录即可。
 
+## 日志
+
+服务启动时（lifespan）自动配置 [loguru](https://github.com/loguru/loguru)：控制台彩色输出 + `logs/sbs.log`（每日轮转、保留 30 天、zip 压缩）。uvicorn / sqlalchemy / `remote` 包的 stdlib 日志统一桥接进同一格式。
+
+```
+2026-12-28 18:17:11.452 | INFO | 78f782ce315e | 1 | app.core.middleware:__call__:56 - GET /api/v1/health -> 200 in 3ms
+                                      └ request_id  └ user_id（已登录时）
+```
+
+- 每个请求分配/透传 `X-Request-ID`，同一请求内的所有日志（含后台任务的 scrape 审计行）共用该 id，便于关联 `ScrapeLog` 表。
+- 级别：`ERROR` 未捕获异常 / 启动失败；`WARNING` 远程会话过期、429、重试、同步部分失败；`INFO` 启停、每请求访问行、同步/提交结果；`DEBUG` 每次对 OJ 的 HTTP 请求与重试细节（`LOG_LEVEL=DEBUG` 开启）。
+- 环境变量见 [.env.example](./.env.example) 的 `LOG_*`：`LOG_LEVEL`、`LOG_FILE_ENABLED`、`LOG_DIR`、`LOG_RETENTION_DAYS`、`LOG_DIAGNOSE`（会打印变量值，仅限开发）。
+- 约定：绝不记录 cookie / 密码 / JWT / 提交代码；用 `log.info("{x}", x=x)` 占位符而非 f-string。`app` 内用 `from app.core.logging import log`，`remote` 包保持 stdlib `logging`（由桥接统一格式）。
+
 ## 测试与构建
 
 ```bash
