@@ -49,6 +49,9 @@ class PlanSummaryResponse(BaseModel):
     list_count: int
     member_count: int
     problem_count: int
+    solved_pairs: int = 0
+    submission_count: int = 0
+    pass_rate: float = 0.0
     updated_at: datetime
 
 

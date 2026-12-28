@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.deps import (
@@ -33,6 +33,7 @@ from app.db.models import (
     ProblemList,
     ProblemListItem,
     User,
+    UserProblemProgress,
 )
 from app.db.session import get_db
 from app.services.matrix import build_plan_matrix, export_plan_matrix
@@ -190,14 +191,16 @@ async def list_org_plans(
         )
 
     plans = (await db.execute(stmt.order_by(Plan.id.desc()))).scalars().all()
-    org_active_member_count = (
-        await db.execute(
-            select(func.count(OrgMembership.user_id)).where(
-                OrgMembership.org_id == org.id,
-                OrgMembership.status == "active",
+    org_active_member_ids = list(
+        (
+            await db.execute(
+                select(OrgMembership.user_id).where(
+                    OrgMembership.org_id == org.id,
+                    OrgMembership.status == "active",
+                )
             )
-        )
-    ).scalar_one()
+        ).scalars().all()
+    )
 
     results: list[PlanSummaryResponse] = []
     for p in plans:
@@ -207,20 +210,50 @@ async def list_org_plans(
             )
         ).scalar_one()
         if p.include_all_members:
-            member_count = org_active_member_count
+            member_ids = org_active_member_ids
         else:
-            member_count = (
-                await db.execute(
-                    select(func.count(PlanMember.user_id)).where(PlanMember.plan_id == p.id)
-                )
-            ).scalar_one()
-        problem_count = (
-            await db.execute(
-                select(func.count(func.distinct(ProblemListItem.problem_id)))
-                .join(PlanProblemList, PlanProblemList.list_id == ProblemListItem.list_id)
-                .where(PlanProblemList.plan_id == p.id)
+            member_ids = list(
+                (
+                    await db.execute(
+                        select(PlanMember.user_id).where(PlanMember.plan_id == p.id)
+                    )
+                ).scalars().all()
             )
-        ).scalar_one()
+        problem_ids = list(
+            (
+                await db.execute(
+                    select(func.distinct(ProblemListItem.problem_id))
+                    .join(PlanProblemList, PlanProblemList.list_id == ProblemListItem.list_id)
+                    .where(PlanProblemList.plan_id == p.id)
+                )
+            ).scalars().all()
+        )
+        member_count = len(member_ids)
+        problem_count = len(problem_ids)
+
+        solved_pairs = 0
+        submission_count = 0
+        if member_ids and problem_ids:
+            agg_row = (
+                await db.execute(
+                    select(
+                        func.coalesce(
+                            func.sum(case((UserProblemProgress.is_solved.is_(True), 1), else_=0)),
+                            0,
+                        ),
+                        func.coalesce(func.sum(UserProblemProgress.attempt_count), 0),
+                    ).where(
+                        UserProblemProgress.user_id.in_(member_ids),
+                        UserProblemProgress.problem_id.in_(problem_ids),
+                    )
+                )
+            ).one()
+            solved_pairs = int(agg_row[0] or 0)
+            submission_count = int(agg_row[1] or 0)
+
+        total_cells = member_count * problem_count
+        pass_rate = round(solved_pairs * 100.0 / total_cells, 1) if total_cells > 0 else 0.0
+
         results.append(
             PlanSummaryResponse(
                 id=p.id,
@@ -236,6 +269,9 @@ async def list_org_plans(
                 list_count=list_count,
                 member_count=member_count,
                 problem_count=problem_count,
+                solved_pairs=solved_pairs,
+                submission_count=submission_count,
+                pass_rate=pass_rate,
                 updated_at=p.updated_at,
             )
         )

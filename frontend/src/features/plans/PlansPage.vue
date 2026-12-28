@@ -194,8 +194,23 @@ function confirmDelete(plan: PlanSummary) {
             </p>
             <div class="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-[var(--muted-foreground)]">
               <span>{{ p.problem_count }} 题</span>
-              <span>{{ p.member_count }} 人{{ p.include_all_members ? '（全员动态）' : '' }}</span>
+              <span>{{ p.member_count }} 人</span>
               <span v-if="p.end_at">截止 {{ new Date(p.end_at).toLocaleDateString() }}</span>
+            </div>
+
+            <div class="mt-3 grid grid-cols-3 gap-2 rounded-[var(--radius-sm)] bg-[var(--sidebar)] px-3 py-2 text-xs tabular-nums">
+              <div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">通过</div>
+                <div class="font-medium text-[var(--foreground)]">{{ p.solved_pairs }}</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">提交</div>
+                <div class="font-medium text-[var(--foreground)]">{{ p.submission_count }}</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">通过率</div>
+                <div class="font-medium text-[var(--foreground)]">{{ p.pass_rate }}%</div>
+              </div>
             </div>
           </div>
 

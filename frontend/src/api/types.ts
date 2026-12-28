@@ -271,6 +271,9 @@ export interface PlanSummary {
   list_count: number
   member_count: number
   problem_count: number
+  solved_pairs: number
+  submission_count: number
+  pass_rate: number
   updated_at: string
 }
 
