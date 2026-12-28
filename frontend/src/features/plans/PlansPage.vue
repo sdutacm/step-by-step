@@ -156,7 +156,7 @@ function confirmDelete(plan: PlanSummary) {
       <EmptyState
         v-if="!orgId"
         title="尚未加入组织"
-        description="凭邀请码加入班级或集训队后，即可查看参与的训练计划与做题进度矩阵。"
+        description="凭邀请码加入组织后，即可查看参与的训练计划与做题进度矩阵。"
       >
         <template #action>
           <NButton type="primary" size="small" @click="router.push('/join')">加入组织</NButton>

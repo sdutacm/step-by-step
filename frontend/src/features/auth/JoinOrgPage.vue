@@ -56,7 +56,7 @@ async function handleJoin() {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader title="加入组织" subtitle="输入组织管理员提供的邀请码加入对应班级或集训队" />
+    <PageHeader title="加入组织" subtitle="输入组织管理员提供的邀请码加入对应组织" />
     <div class="flex-1 overflow-y-auto px-6 py-6">
       <div class="max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5">
         <NForm @submit.prevent="handleJoin">

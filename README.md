@@ -1,6 +1,6 @@
 # Step-by-Step
 
-面向算法训练与课程教学的多组织做题进度追踪与远程评测平台（FastAPI + Vue 3 + Naive UI + PostgreSQL）。
+面向多组织的做题进度追踪与远程评测平台（FastAPI + Vue 3 + Naive UI + PostgreSQL）。
 
 详细设计与接口文档请查阅 [docs/README.md](./docs/README.md)。
 

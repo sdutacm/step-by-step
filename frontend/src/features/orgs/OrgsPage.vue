@@ -113,7 +113,7 @@ onMounted(loadOrgs)
       <EmptyState
         v-if="!loading && orgs.length === 0"
         title="暂无组织"
-        description="创建第一个组织以管理班级或集训队成员与训练计划。"
+        description="创建第一个组织以管理成员与训练计划。"
       >
         <template #action>
           <NButton type="primary" size="small" @click="showCreate = true">新建组织</NButton>
@@ -182,7 +182,7 @@ onMounted(loadOrgs)
           <NInput v-model:value="form.slug" placeholder="例如 sdut-2026（仅小写字母、数字、-）" />
         </NFormItem>
         <NFormItem label="组织名称">
-          <NInput v-model:value="form.name" placeholder="例如 2026 级算法集训队" />
+          <NInput v-model:value="form.name" placeholder="例如 算法训练组" />
         </NFormItem>
         <NFormItem label="简介（选填）">
           <NInput v-model:value="form.description" type="textarea" :rows="2" />
