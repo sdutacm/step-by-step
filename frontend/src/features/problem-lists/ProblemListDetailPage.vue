@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { NButton, NInput, NModal, NSelect, NTag, useDialog, useMessage } from 'naive-ui'
@@ -11,6 +11,7 @@ import type { ProblemListDetail, ProblemListItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { orgPath } from '@/utils/orgRoute'
 import { problemPath } from '@/utils/problemRoute'
+import { setEntityTitle } from '@/utils/title'
 
 const route = useRoute()
 const router = useRouter()
@@ -142,6 +143,12 @@ function confirmDelete() {
 }
 
 onMounted(loadDetail)
+watch(
+  [() => route.fullPath, () => detail.value?.title],
+  ([fullPath, title]) => {
+    if (title) setEntityTitle(fullPath, title)
+  },
+)
 </script>
 
 <template>

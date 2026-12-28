@@ -11,6 +11,7 @@ import type { LanguageOption, ProblemDetail, SubmissionItem } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { normalizeLanguage } from '@/utils/language'
+import { setEntityTitle } from '@/utils/title'
 
 const route = useRoute()
 const router = useRouter()
@@ -208,6 +209,12 @@ watch(
   () => [route.params.source, route.params.remoteId],
   () => {
     loadAll()
+  },
+)
+watch(
+  [() => route.fullPath, () => problem.value?.title],
+  ([fullPath, title]) => {
+    if (title) setEntityTitle(fullPath, title)
   },
 )
 onBeforeUnmount(closeSse)

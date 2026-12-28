@@ -11,6 +11,7 @@ import { api, apiErrorText, ApiError } from '@/api/client'
 import type { UserProfile } from '@/api/types'
 import { problemPath } from '@/utils/problemRoute'
 import { normalizeLanguage } from '@/utils/language'
+import { setEntityTitle } from '@/utils/title'
 
 const { t, d } = useI18n()
 const route = useRoute()
@@ -58,6 +59,14 @@ watch(username, () => {
 watch(selectedYear, () => {
   loadProfile()
 })
+
+watch(
+  [() => route.fullPath, username],
+  ([fullPath, name]) => {
+    if (name) setEntityTitle(fullPath, name)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
