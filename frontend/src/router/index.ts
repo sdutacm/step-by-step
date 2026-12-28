@@ -61,6 +61,11 @@ export const router = createRouter({
           component: () => import('@/features/orgs/OrgsPage.vue'),
         },
         {
+          path: 'admin/logs',
+          name: 'scrape-logs',
+          component: () => import('@/features/admin/ScrapeLogsPage.vue'),
+        },
+        {
           path: 'join/:code?',
           name: 'join',
           component: () => import('@/features/auth/JoinOrgPage.vue'),

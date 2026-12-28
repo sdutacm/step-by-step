@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 import nh3
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -7,6 +9,7 @@ from app.db.base import utcnow
 from app.db.models import Problem
 from app.db.session import async_session_factory
 from app.services.remote_factory import AdapterFactory, default_adapter_factory, problem_to_ref
+from app.services.scrape_log import add_scrape_log
 from remote.exceptions import RemoteError
 from remote.models import Platform
 
@@ -81,17 +84,32 @@ async def fetch_and_cache_statement(
     adapter = adapter_factory(platform, session_factory)
 
     now = utcnow()
+    t0 = time.monotonic()
+    target = f"{problem.platform}:{problem.remote_problem_key}"
     try:
         async with adapter:
             stmt = await adapter.fetch_problem(ref)
     except (RemoteError, Exception) as exc:
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
         problem.statement_status = "failed"
         problem.statement_error = str(exc)[:500]
         problem.updated_at = now
+        add_scrape_log(
+            db,
+            category="problem_fetch",
+            platform=problem.platform,
+            target=target,
+            status="failed",
+            duration_ms=elapsed_ms,
+            summary=f"抓取题面失败：{problem.title}",
+            error=str(exc),
+            detail={"problem_id": problem.id, "source_url": problem.source_url},
+        )
         await db.commit()
         await db.refresh(problem)
         return problem
 
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
     if stmt.title and not problem.title:
         problem.title = stmt.title
     problem.time_limit_ms = stmt.time_limit_ms
@@ -107,6 +125,21 @@ async def fetch_and_cache_statement(
     problem.statement_error = None
     problem.statement_fetched_at = now
     problem.updated_at = now
+    add_scrape_log(
+        db,
+        category="problem_fetch",
+        platform=problem.platform,
+        target=target,
+        status="success",
+        duration_ms=elapsed_ms,
+        summary=f"抓取题面成功：{problem.title}（{len(stmt.samples)} 组样例）",
+        detail={
+            "problem_id": problem.id,
+            "samples": len(stmt.samples),
+            "time_limit_ms": stmt.time_limit_ms,
+            "memory_limit_kb": stmt.memory_limit_kb,
+        },
+    )
     await db.commit()
     await db.refresh(problem)
     return problem

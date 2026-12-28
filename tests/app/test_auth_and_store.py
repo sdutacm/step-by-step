@@ -136,6 +136,20 @@ async def test_superadmin_guard_on_steps_sync(
     assert data["lists_synced"] == 8
     assert data["items_synced"] > 800
 
+    # Superadmin can view scrape logs and see the steps_sync entry
+    logs_resp = await api_client.get(
+        "/api/v1/admin/scrape-logs", params={"category": "steps_sync"}
+    )
+    assert logs_resp.status_code == 200
+    logs_data = logs_resp.json()
+    assert logs_data["total"] == 1
+    assert logs_data["items"][0]["status"] == "success"
+    assert logs_data["items"][0]["sdut_username"] == "rootadmin"
+
+    # Regular user gets 403 on scrape logs
+    await api_client.post("/api/v1/auth/login", json={"username": "alice", "password": "secret"})
+    assert (await api_client.get("/api/v1/admin/scrape-logs")).status_code == 403
+
 
 async def test_database_session_store_crud(
     db_session_factory: async_sessionmaker[AsyncSession],

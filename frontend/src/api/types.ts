@@ -235,6 +235,28 @@ export interface SubmissionFeedResponse {
   page_size: number
 }
 
+export interface ScrapeLogItem {
+  id: number
+  category: 'problem_fetch' | 'remote_submit' | 'submission_sync' | 'plan_sync' | 'steps_sync' | string
+  platform: string
+  target: string
+  status: 'success' | 'failed' | string
+  duration_ms: number | null
+  summary: string
+  error: string | null
+  detail_json: Record<string, unknown> | null
+  user_id: number | null
+  sdut_username: string | null
+  created_at: string
+}
+
+export interface ScrapeLogListResponse {
+  items: ScrapeLogItem[]
+  total: number
+  page: number
+  page_size: number
+}
+
 export interface PlanSummary {
   id: number
   org_id: number

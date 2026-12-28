@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -51,3 +52,25 @@ class StepsSyncResponse(BaseModel):
     problems_existing: int
     items_synced: int
     duplicates_skipped: int
+
+
+class ScrapeLogItem(BaseModel):
+    id: int
+    category: str
+    platform: str
+    target: str
+    status: str
+    duration_ms: int | None
+    summary: str
+    error: str | None
+    detail_json: dict[str, Any] | None
+    user_id: int | None
+    sdut_username: str | None
+    created_at: datetime
+
+
+class ScrapeLogListResponse(BaseModel):
+    items: list[ScrapeLogItem]
+    total: int
+    page: int
+    page_size: int

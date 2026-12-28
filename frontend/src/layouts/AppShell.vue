@@ -11,6 +11,7 @@ import {
   ListChecks,
   LogOut,
   Moon,
+  ScrollText,
   Sun,
   Ticket,
   Users,
@@ -74,6 +75,12 @@ const navItems = computed<NavItem[]>(() => [
     label: '组织',
     to: '/orgs',
     icon: Building2,
+    visible: Boolean(auth.user?.is_superadmin),
+  },
+  {
+    label: '抓取日志',
+    to: '/admin/logs',
+    icon: ScrollText,
     visible: Boolean(auth.user?.is_superadmin),
   },
 ])

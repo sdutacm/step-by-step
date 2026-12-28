@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections import defaultdict
 from datetime import timedelta
 from typing import Any
@@ -16,6 +17,7 @@ from app.db.models import Problem, RemoteSession, Submission
 from app.db.session import async_session_factory
 from app.services.progress import upsert_submission_and_progress
 from app.services.remote_factory import AdapterFactory, default_adapter_factory, problem_to_ref
+from app.services.scrape_log import add_scrape_log
 from remote.exceptions import RemoteError, SessionExpiredError, UnsupportedOperationError
 from remote.models import Capability, Platform, SubmissionRequest, SubmissionResult, Verdict
 
@@ -209,12 +211,26 @@ async def submit_code(
 
     problem_ref = problem_to_ref(problem.platform, problem.remote_problem_key)
     req = SubmissionRequest(problem=problem_ref, language_id=language_id, code=code)
+    t0 = time.monotonic()
+    target = f"{problem.platform}:{problem.remote_problem_key}"
 
     try:
         async with adapter:
             receipt = await adapter.submit(str(user_id), req)
     except SessionExpiredError as exc:
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
         bound.is_valid = False
+        add_scrape_log(
+            db,
+            category="remote_submit",
+            platform=platform.value,
+            target=target,
+            status="failed",
+            duration_ms=elapsed_ms,
+            summary="远程提交失败：会话已过期",
+            error=str(exc),
+            user_id=user_id,
+        )
         await db.commit()
         raise AppError(
             401,
@@ -224,12 +240,26 @@ async def submit_code(
     except UnsupportedOperationError as exc:
         raise AppError(400, "DIRECT_SUBMIT_UNSUPPORTED", str(exc)) from exc
     except RemoteError as exc:
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
+        add_scrape_log(
+            db,
+            category="remote_submit",
+            platform=platform.value,
+            target=target,
+            status="failed",
+            duration_ms=elapsed_ms,
+            summary=f"向 {problem.source_label} 提交失败",
+            error=str(exc),
+            user_id=user_id,
+        )
+        await db.commit()
         raise AppError(
             502,
             "REMOTE_SUBMIT_FAILED",
             f"向 {problem.source_label} 提交失败：{exc}",
         ) from exc
 
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
     sub = await upsert_submission_and_progress(
         db,
         user_id=user_id,
@@ -244,6 +274,17 @@ async def submit_code(
         code=code,
         remote_url=receipt.url,
         submitted_at=receipt.submitted_at,
+    )
+    add_scrape_log(
+        db,
+        category="remote_submit",
+        platform=platform.value,
+        target=target,
+        status="success",
+        duration_ms=elapsed_ms,
+        summary=f"站内提交成功：run_id={receipt.run_id} ({language_id})",
+        detail={"submission_id": sub.id, "run_id": receipt.run_id, "language_id": language_id},
+        user_id=user_id,
     )
     await db.commit()
     await db.refresh(sub)

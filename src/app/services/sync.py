@@ -24,6 +24,7 @@ from app.db.models import (
 from app.db.session import async_session_factory
 from app.services.progress import recompute_user_problem_progress
 from app.services.remote_factory import AdapterFactory, default_adapter_factory, ref_to_key
+from app.services.scrape_log import add_scrape_log
 from remote.exceptions import RemoteError, SessionExpiredError
 from remote.models import (
     CodeforcesProblemRef,
@@ -161,6 +162,9 @@ async def sync_user_platform(
         )
     )
 
+    t0 = time.monotonic()
+    sync_mode = "全量" if is_full else "增量"
+    target = f"user:{user_id} ({row.handle or platform.value})"
     adapter = adapter_factory(platform, session_factory)
     try:
         async with adapter:
@@ -170,12 +174,36 @@ async def sync_user_platform(
                 limit=effective_limit,
             )
     except SessionExpiredError as exc:
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
         row.is_valid = False
         row.last_sync_error = str(exc)
+        add_scrape_log(
+            db,
+            category="submission_sync",
+            platform=platform.value,
+            target=target,
+            status="failed",
+            duration_ms=elapsed_ms,
+            summary=f"{sync_mode}同步失败：会话过期",
+            error=str(exc),
+            user_id=user_id,
+        )
         await db.commit()
         raise AppError(401, "REMOTE_SESSION_EXPIRED", "远程会话已过期，请重新绑定") from exc
     except RemoteError as exc:
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
         row.last_sync_error = str(exc)
+        add_scrape_log(
+            db,
+            category="submission_sync",
+            platform=platform.value,
+            target=target,
+            status="failed",
+            duration_ms=elapsed_ms,
+            summary=f"{sync_mode}同步失败",
+            error=str(exc),
+            user_id=user_id,
+        )
         await db.commit()
         raise AppError(502, "REMOTE_SYNC_FAILED", f"同步失败：{exc}") from exc
 
@@ -267,10 +295,27 @@ async def sync_user_platform(
         for pid in touched_problem_ids:
             await recompute_user_problem_progress(db, user_id=user_id, problem_id=pid)
 
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
     row.is_valid = True
     row.last_synced_at = now
     row.last_sync_error = None
     row.updated_at = now
+    add_scrape_log(
+        db,
+        category="submission_sync",
+        platform=platform.value,
+        target=target,
+        status="success",
+        duration_ms=elapsed_ms,
+        summary=f"{sync_mode}同步完成：拉取 {len(results)} 条，新增/更新 {synced_count} 条",
+        detail={
+            "mode": "full" if is_full else "incremental",
+            "fetched": len(results),
+            "synced": synced_count,
+            "touched_problems": len(touched_problem_ids),
+        },
+        user_id=user_id,
+    )
     await db.commit()
 
     if enforce_cooldown:
@@ -329,6 +374,7 @@ async def sync_plan_members(
     ).all()
 
     stats = SyncStats()
+    t0 = time.monotonic()
     synced_user_ids: set[int] = set()
     for uid, plat_str in bound_pairs:
         try:
@@ -349,6 +395,25 @@ async def sync_plan_members(
 
     stats.synced_users = len(synced_user_ids)
     plan.last_synced_at = utcnow()
+    add_scrape_log(
+        db,
+        category="plan_sync",
+        platform="all",
+        target=f"plan:{plan.id} ({plan.title})",
+        status="failed" if stats.errors and stats.synced_users == 0 else "success",
+        duration_ms=int((time.monotonic() - t0) * 1000),
+        summary=(
+            f"同步 {stats.synced_users} 人，更新 {stats.synced_submissions} 条"
+            + (f"，{len(stats.errors)} 项失败" if stats.errors else "")
+        ),
+        error="\n".join(stats.errors) if stats.errors else None,
+        detail={
+            "plan_id": plan.id,
+            "synced_users": stats.synced_users,
+            "synced_submissions": stats.synced_submissions,
+            "error_count": len(stats.errors),
+        },
+    )
     await db.commit()
     return stats
 

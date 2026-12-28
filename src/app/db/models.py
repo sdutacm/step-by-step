@@ -378,3 +378,27 @@ class UserProblemProgress(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
     )
+
+
+class ScrapeLog(Base):
+    __tablename__ = "scrape_logs"
+    __table_args__ = (
+        Index("ix_scrape_logs_created_at", "created_at"),
+        Index("ix_scrape_logs_category_status", "category", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    category: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    platform: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    target: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    summary: Mapped[str] = mapped_column(String(512), nullable=False, default="")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    detail_json: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigIntPK, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
