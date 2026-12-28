@@ -212,7 +212,7 @@ async def sync_my_remote_binding(
     db: Annotated[AsyncSession, Depends(get_db)],
     adapter_factory: Annotated[AdapterFactory, Depends(get_adapter_factory)],
     session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
-    full: bool = True,
+    full: bool = False,
 ) -> dict[str, int]:
     platform = parse_mvp_platform(platform_name)
     synced = await sync_user_platform(

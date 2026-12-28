@@ -100,15 +100,18 @@ async function handleCheck(b: RemoteBindingDetail) {
   }
 }
 
-async function handleSync(b: RemoteBindingDetail) {
+async function handleSync(b: RemoteBindingDetail, full = false) {
   const next = new Set(syncingPlatforms.value)
   next.add(b.platform)
   syncingPlatforms.value = next
   try {
+    const query = full ? '?full=true' : ''
     const res = await api.post<{ synced_submissions: number }>(
-      `/remote/bindings/${b.platform}/sync`,
+      `/remote/bindings/${b.platform}/sync${query}`,
     )
-    message.success(`${b.label} 同步完成，更新 ${res.synced_submissions} 条提交记录`)
+    message.success(
+      `${b.label} ${full ? '全量' : '增量'}同步完成，新增/更新 ${res.synced_submissions} 条记录`,
+    )
     await loadBindings()
   } catch (err) {
     message.error(err instanceof ApiError ? err.message : `${b.label} 同步失败`)
@@ -178,9 +181,17 @@ onMounted(loadBindings)
               <NButton
                 size="small"
                 :loading="syncingPlatforms.has(b.platform)"
-                @click="handleSync(b)"
+                @click="handleSync(b, false)"
               >
                 同步记录
+              </NButton>
+              <NButton
+                size="small"
+                quaternary
+                :loading="syncingPlatforms.has(b.platform)"
+                @click="handleSync(b, true)"
+              >
+                全量
               </NButton>
               <NButton
                 size="small"

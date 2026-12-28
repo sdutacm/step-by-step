@@ -4,6 +4,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -18,9 +19,10 @@ from app.db.models import (
     Problem,
     ProblemListItem,
     RemoteSession,
+    Submission,
 )
 from app.db.session import async_session_factory
-from app.services.progress import upsert_submission_and_progress
+from app.services.progress import recompute_user_problem_progress
 from app.services.remote_factory import AdapterFactory, default_adapter_factory, ref_to_key
 from remote.exceptions import RemoteError, SessionExpiredError
 from remote.models import (
@@ -29,6 +31,7 @@ from remote.models import (
     Platform,
     SDUTProblemRef,
     SubmissionResult,
+    Verdict,
 )
 
 logger = logging.getLogger(__name__)
@@ -145,7 +148,9 @@ async def sync_user_platform(
         raise AppError(404, "REMOTE_BINDING_NOT_FOUND", "尚未绑定该平台账号")
 
     is_full = full or row.last_synced_at is None
-    effective_since = None if is_full else row.last_synced_at
+    effective_since = (
+        None if is_full or row.last_synced_at is None else row.last_synced_at - timedelta(minutes=5)
+    )
     effective_limit = (
         limit
         if limit is not None
@@ -174,13 +179,26 @@ async def sync_user_platform(
         await db.commit()
         raise AppError(502, "REMOTE_SYNC_FAILED", f"同步失败：{exc}") from exc
 
-    # Load known problems for this platform to map remote refs -> local problem_id
+    # Batch-load known problems and existing submissions for this (user, platform)
     prob_rows = (
         await db.execute(select(Problem).where(Problem.platform == platform.value))
     ).scalars().all()
     prob_by_key = {p.remote_problem_key: p for p in prob_rows}
 
+    existing_subs = (
+        await db.execute(
+            select(Submission).where(
+                Submission.user_id == user_id,
+                Submission.platform == platform.value,
+            )
+        )
+    ).scalars().all()
+    subs_by_run_id = {s.remote_run_id: s for s in existing_subs}
+
+    now = utcnow()
     synced_count = 0
+    touched_problem_ids: set[int] = set()
+
     for item in results:
         if item.problem is None:
             continue
@@ -194,25 +212,61 @@ async def sync_user_platform(
             db.add(prob)
             await db.flush()
             prob_by_key[remote_key] = prob
-        await upsert_submission_and_progress(
-            db,
-            user_id=user_id,
-            problem_id=prob.id,
-            platform=platform.value,
-            remote_run_id=item.run_id,
-            source="remote_sync",
-            verdict=item.verdict.value,
-            raw_verdict=item.raw_verdict,
-            language=item.language,
-            time_ms=item.time_ms,
-            memory_kb=item.memory_kb,
-            compile_info=item.compile_info,
-            remote_url=item.url,
-            submitted_at=item.submitted_at,
-        )
-        synced_count += 1
 
-    now = utcnow()
+        existing = subs_by_run_id.get(item.run_id)
+        if existing is not None:
+            is_final = (
+                Verdict(existing.verdict).is_final
+                if existing.verdict in Verdict._value2member_map_
+                else True
+            )
+            if is_final and existing.verdict == item.verdict.value:
+                continue
+            existing.verdict = item.verdict.value
+            if item.raw_verdict:
+                existing.raw_verdict = item.raw_verdict
+            if item.language is not None:
+                existing.language = item.language
+            if item.time_ms is not None:
+                existing.time_ms = item.time_ms
+            if item.memory_kb is not None:
+                existing.memory_kb = item.memory_kb
+            if item.compile_info is not None:
+                existing.compile_info = item.compile_info
+            if item.url is not None:
+                existing.remote_url = item.url
+            if item.submitted_at is not None:
+                existing.submitted_at = item.submitted_at
+            existing.updated_at = now
+        else:
+            new_sub = Submission(
+                user_id=user_id,
+                problem_id=prob.id,
+                platform=platform.value,
+                remote_run_id=item.run_id,
+                source="remote_sync",
+                verdict=item.verdict.value,
+                raw_verdict=item.raw_verdict,
+                language=item.language,
+                time_ms=item.time_ms,
+                memory_kb=item.memory_kb,
+                compile_info=item.compile_info,
+                remote_url=item.url,
+                submitted_at=item.submitted_at or now,
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(new_sub)
+            subs_by_run_id[item.run_id] = new_sub
+
+        synced_count += 1
+        touched_problem_ids.add(prob.id)
+
+    if touched_problem_ids:
+        await db.flush()
+        for pid in touched_problem_ids:
+            await recompute_user_problem_progress(db, user_id=user_id, problem_id=pid)
+
     row.is_valid = True
     row.last_synced_at = now
     row.last_sync_error = None
