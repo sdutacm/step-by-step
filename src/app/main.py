@@ -24,7 +24,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import log, setup_logging
 from app.core.middleware import RequestContextMiddleware
 from app.services.judge import recover_pending_submissions
-from app.services.sync import periodic_sync_loop
+from app.services.scheduler import worker_loop
 
 
 @asynccontextmanager
@@ -40,8 +40,15 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     bg_task: asyncio.Task[None] | None = None
     try:
         await recover_pending_submissions()
-        bg_task = asyncio.create_task(periodic_sync_loop())
-        log.info("startup complete: background sync and verdict polling are running")
+        if settings.embed_worker:
+            bg_task = asyncio.create_task(
+                worker_loop(poll_seconds=settings.worker_poll_seconds)
+            )
+            log.info("startup complete: embedded crawler worker and verdict polling are running")
+        else:
+            log.info(
+                "startup complete: web mode (standalone worker runs via `python -m app.worker`)"
+            )
     except Exception:
         # Allow app startup even if DB is not yet migrated (e.g. health check),
         # but never silently: without this line a broken DB looks like a healthy app.

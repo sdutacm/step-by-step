@@ -9,11 +9,14 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_superadmin
+from app.api.schemas.admin import ScheduledJobItem, ScheduledJobUpdateRequest
 from app.api.schemas.auth import ScrapeLogItem, ScrapeLogListResponse, StepsSyncResponse
 from app.config import settings
+from app.core.errors import AppError
 from app.db.base import utcnow
-from app.db.models import ScrapeLog, User
+from app.db.models import ScheduledJob, ScrapeLog, User
 from app.db.session import get_db
+from app.services.scheduler import ensure_default_jobs
 from app.services.scrape_log import add_scrape_log
 from app.services.steps_sync import sync_builtin_steps
 
@@ -134,3 +137,79 @@ async def prune_scrape_logs(
     res = await db.execute(stmt)
     await db.commit()
     return {"deleted_count": int(res.rowcount or 0)}
+
+
+def _job_to_schema(job: ScheduledJob) -> ScheduledJobItem:
+    return ScheduledJobItem(
+        job_key=job.job_key,
+        name=job.name,
+        description=job.description,
+        enabled=job.enabled,
+        interval_seconds=job.interval_seconds,
+        status=job.status,
+        last_run_at=job.last_run_at,
+        last_status=job.last_status,
+        last_duration_ms=job.last_duration_ms,
+        last_summary=job.last_summary,
+        last_error=job.last_error,
+        next_run_at=job.next_run_at,
+        run_requested_at=job.run_requested_at,
+        updated_at=job.updated_at,
+    )
+
+
+@router.get("/jobs", response_model=list[ScheduledJobItem])
+async def list_scheduled_jobs(
+    _admin: Annotated[User, Depends(require_superadmin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[ScheduledJobItem]:
+    jobs = await ensure_default_jobs(db)
+    return [_job_to_schema(job) for job in jobs]
+
+
+@router.patch("/jobs/{job_key}", response_model=ScheduledJobItem)
+async def update_scheduled_job(
+    job_key: str,
+    payload: ScheduledJobUpdateRequest,
+    _admin: Annotated[User, Depends(require_superadmin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ScheduledJobItem:
+    await ensure_default_jobs(db)
+    job = (
+        await db.execute(select(ScheduledJob).where(ScheduledJob.job_key == job_key))
+    ).scalar_one_or_none()
+    if job is None:
+        raise AppError(404, "JOB_NOT_FOUND", "定时任务不存在")
+
+    now = utcnow()
+    if payload.enabled is not None:
+        job.enabled = payload.enabled
+    if payload.interval_seconds is not None:
+        job.interval_seconds = payload.interval_seconds
+        base_time = job.last_run_at or now
+        job.next_run_at = base_time + timedelta(seconds=job.interval_seconds)
+    job.updated_at = now
+    await db.commit()
+    await db.refresh(job)
+    return _job_to_schema(job)
+
+
+@router.post("/jobs/{job_key}/trigger", response_model=ScheduledJobItem)
+async def trigger_scheduled_job(
+    job_key: str,
+    _admin: Annotated[User, Depends(require_superadmin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ScheduledJobItem:
+    await ensure_default_jobs(db)
+    job = (
+        await db.execute(select(ScheduledJob).where(ScheduledJob.job_key == job_key))
+    ).scalar_one_or_none()
+    if job is None:
+        raise AppError(404, "JOB_NOT_FOUND", "定时任务不存在")
+
+    now = utcnow()
+    job.run_requested_at = now
+    job.updated_at = now
+    await db.commit()
+    await db.refresh(job)
+    return _job_to_schema(job)

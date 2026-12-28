@@ -9,6 +9,7 @@ const zhTW: typeof zhCN = {
     members: '成員',
     invites: '邀請碼',
     orgs: '組織',
+    jobs: '定時任務',
     logs: '抓取日誌',
     stats: '全站統計',
     about: '關於',

@@ -7,6 +7,7 @@ import {
   BarChart3,
   Building2,
   ClipboardList,
+  Clock,
   History,
   Info,
   KeyRound,
@@ -133,6 +134,12 @@ const navItems = computed<NavItem[]>(() => {
       label: t('shell.nav.orgs'),
       to: '/orgs',
       icon: Building2,
+      visible: Boolean(auth.user?.is_superadmin),
+    },
+    {
+      label: t('shell.nav.jobs'),
+      to: '/admin/jobs',
+      icon: Clock,
       visible: Boolean(auth.user?.is_superadmin),
     },
     {

@@ -44,6 +44,36 @@ _CF_RATING_CACHE_TTL = 1800.0
 _CF_RATING_CACHE: dict[tuple[int, str], tuple[float, CFProfileStats]] = {}
 
 
+def _cf_stats_from_raw(raw: dict[str, object], fallback_handle: str) -> CFProfileStats:
+    points: list[CFRatingPoint] = []
+    history = raw.get("history")
+    if isinstance(history, list):
+        for item in history:
+            if not isinstance(item, dict):
+                continue
+            ts = item.get("ratingUpdateTimeSeconds")
+            if ts is None:
+                continue
+            points.append(
+                CFRatingPoint(
+                    contest_id=int(item.get("contestId") or 0),
+                    contest_name=str(item.get("contestName") or ""),
+                    rank=int(item.get("rank") or 0),
+                    old_rating=int(item.get("oldRating") or 0),
+                    new_rating=int(item.get("newRating") or 0),
+                    updated_at=datetime.fromtimestamp(int(ts), tz=UTC),
+                )
+            )
+    return CFProfileStats(
+        handle=str(raw.get("handle") or fallback_handle),
+        rating=int(raw["rating"]) if raw.get("rating") is not None else None,
+        max_rating=int(raw["max_rating"]) if raw.get("max_rating") is not None else None,
+        rank=str(raw["rank"]) if raw.get("rank") else None,
+        max_rank=str(raw["max_rank"]) if raw.get("max_rank") else None,
+        history=points,
+    )
+
+
 def resolve_sdut_avatar_url(raw: str | None) -> str | None:
     if not raw or not raw.strip():
         return None
@@ -100,30 +130,7 @@ async def _fetch_cf_profile_cached(
         )
         return cached[1] if cached is not None else None
 
-    points: list[CFRatingPoint] = []
-    for item in raw.get("history") or []:
-        ts = item.get("ratingUpdateTimeSeconds")
-        if ts is None:
-            continue
-        points.append(
-            CFRatingPoint(
-                contest_id=int(item.get("contestId") or 0),
-                contest_name=str(item.get("contestName") or ""),
-                rank=int(item.get("rank") or 0),
-                old_rating=int(item.get("oldRating") or 0),
-                new_rating=int(item.get("newRating") or 0),
-                updated_at=datetime.fromtimestamp(int(ts), tz=UTC),
-            )
-        )
-
-    stats = CFProfileStats(
-        handle=str(raw.get("handle") or handle),
-        rating=int(raw["rating"]) if raw.get("rating") is not None else None,
-        max_rating=int(raw["max_rating"]) if raw.get("max_rating") is not None else None,
-        rank=str(raw["rank"]) if raw.get("rank") else None,
-        max_rank=str(raw["max_rank"]) if raw.get("max_rank") else None,
-        history=points,
-    )
+    stats = _cf_stats_from_raw(raw, handle)
     _CF_RATING_CACHE[cache_key] = (now_mono, stats)
     return stats
 

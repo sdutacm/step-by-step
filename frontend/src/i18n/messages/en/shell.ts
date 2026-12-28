@@ -8,6 +8,7 @@ const en: typeof zhCN = {
     members: 'Members',
     invites: 'Invites',
     orgs: 'Orgs',
+    jobs: 'Scheduled Jobs',
     logs: 'Scrape Logs',
     stats: 'Statistics',
     about: 'About',

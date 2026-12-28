@@ -391,6 +391,98 @@ class SDUTAdapter(BaseAdapter):
 
         return results
 
+    async def login_crawler(self, username: str, password: str) -> dict[str, str]:
+        """Log in with a dedicated crawler account and return session cookies."""
+        cookies: dict[str, str] = {}
+        body = await self._api_post(
+            "login",
+            {"loginName": username, "password": password},
+            cookies=cookies,
+            retry=False,
+        )
+        if not body.get("success"):
+            raise InvalidCredentialsError(
+                "SDUT OJ crawler login failed",
+                platform=self.platform,
+                detail=str(body.get("msg") or body.get("code")),
+            )
+        return cookies
+
+    async def list_global_submissions(
+        self,
+        *,
+        cookies: dict[str, str],
+        stop_at_id: int | None = None,
+        limit: int = 2000,
+        overlap: int = 50,
+    ) -> list[SubmissionResult]:
+        """Fetch global SDUTOJ submission feed without user filter, paginated by `lt`."""
+        results: list[SubmissionResult] = []
+        target_limit = max(1, limit)
+        cursor_lt: int | None = None
+        seen_ids: set[str] = set()
+        stop_threshold = (
+            max(0, stop_at_id - max(0, overlap)) if stop_at_id is not None else None
+        )
+
+        while len(results) < target_limit:
+            page_size = min(200, target_limit - len(results))
+            payload: dict[str, Any] = {"limit": page_size}
+            if cursor_lt is not None:
+                payload["lt"] = cursor_lt
+
+            body = await self._api_post(
+                "getSolutionList",
+                payload,
+                cookies=cookies,
+                retry=True,
+            )
+            if not body.get("success") or not isinstance(body.get("data"), dict):
+                msg = str(body.get("msg") or "")
+                if "login" in msg.lower():
+                    raise SessionExpiredError(
+                        "SDUT OJ crawler session expired", platform=self.platform
+                    )
+                raise ParseError(
+                    "Failed to fetch global SDUT solution list",
+                    platform=self.platform,
+                    detail=msg,
+                )
+
+            rows = body["data"].get("rows") or []
+            if not rows:
+                break
+
+            reached_stop = False
+            last_sol_id: int | None = None
+            for row in rows:
+                parsed = _parse_sdut_solution(row)
+                try:
+                    sol_int = int(parsed.run_id)
+                    last_sol_id = sol_int
+                except ValueError:
+                    sol_int = None
+
+                if parsed.run_id in seen_ids:
+                    continue
+                seen_ids.add(parsed.run_id)
+
+                if stop_threshold is not None and sol_int is not None and sol_int <= stop_threshold:
+                    reached_stop = True
+                    break
+
+                results.append(parsed)
+                if len(results) >= target_limit:
+                    break
+
+            if reached_stop or len(rows) < page_size or last_sol_id is None:
+                break
+            if cursor_lt is not None and last_sol_id >= cursor_lt:
+                break
+            cursor_lt = last_sol_id
+
+        return results
+
     async def _do_list_languages(
         self,
         state: SessionState | None,

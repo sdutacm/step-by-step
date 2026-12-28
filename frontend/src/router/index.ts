@@ -86,6 +86,11 @@ export const router = createRouter({
           component: () => import('@/features/orgs/OrgsPage.vue'),
         },
         {
+          path: 'admin/jobs',
+          name: 'scheduled-jobs',
+          component: () => import('@/features/admin/ScheduledJobsPage.vue'),
+        },
+        {
           path: 'admin/logs',
           name: 'scrape-logs',
           component: () => import('@/features/admin/ScrapeLogsPage.vue'),

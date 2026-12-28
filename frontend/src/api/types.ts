@@ -459,3 +459,20 @@ export interface PublicStatsOverview {
   verdicts: VerdictStatItem[]
   generated_at: string
 }
+
+export interface ScheduledJobItem {
+  job_key: string
+  name: string
+  description: string
+  enabled: boolean
+  interval_seconds: number
+  status: 'idle' | 'running' | string
+  last_run_at: string | null
+  last_status: 'success' | 'failed' | null | string
+  last_duration_ms: number | null
+  last_summary: string
+  last_error: string | null
+  next_run_at: string | null
+  run_requested_at: string | null
+  updated_at: string
+}

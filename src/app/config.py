@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     # diagnose=True prints variable values in tracebacks; never enable where credentials are real.
     log_diagnose: bool = Field(default=False, alias="LOG_DIAGNOSE")
 
+    # Background crawler worker settings (default: run standalone via `python -m app.worker`).
+    embed_worker: bool = Field(default=False, alias="EMBED_WORKER")
+    worker_poll_seconds: float = Field(default=5.0, alias="WORKER_POLL_SECONDS")
+    sdut_crawler_username: str = Field(default="", alias="SDUT_CRAWLER_USERNAME")
+    sdut_crawler_password: str = Field(default="", alias="SDUT_CRAWLER_PASSWORD")
+    sdut_crawler_initial_limit: int = Field(default=2000, alias="SDUT_CRAWLER_INITIAL_LIMIT")
+
     @property
     def superadmin_username_set(self) -> set[str]:
         return {

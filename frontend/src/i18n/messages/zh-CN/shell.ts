@@ -6,6 +6,7 @@ export default {
     members: '成员',
     invites: '邀请码',
     orgs: '组织',
+    jobs: '定时任务',
     logs: '抓取日志',
     stats: '全站统计',
     about: '关于',
