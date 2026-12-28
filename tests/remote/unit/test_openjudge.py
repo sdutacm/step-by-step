@@ -32,7 +32,7 @@ _STATUS_HTML = """
 
 _SOLUTION_HTML = """
 <html><body>
-  <p class="compile-status"><a href="#">Accepted</a></p>
+  <p class="compile-status">状态: <a href="#">Accepted</a></p>
   <dl>
     <dt>题目</dt><dd>2080: Calendar</dd>
     <dt>提交人</dt><dd>alice</dd>
@@ -47,6 +47,7 @@ _SUBMIT_FORM_HTML = """
 <form action="/api/solution/submitv2/" method="post">
   <input type="hidden" name="contestId" value="3" />
   <input type="hidden" name="problemNumber" value="2080" />
+  <input type="hidden" name="sourceEncode" value="base64" />
   <textarea name="source"></textarea>
 </form>
 """
@@ -93,6 +94,9 @@ async def test_openjudge_login_submit_and_401_session_expired() -> None:
             return httpx2.Response(200, text=_SUBMIT_FORM_HTML)
 
         if path == "/api/solution/submitv2/":
+            body = request.content.decode("utf-8")
+            assert "sourceEncode=base64" in body
+            assert "source=cHJpbnQoMSk%3D" in body
             return httpx2.Response(
                 200,
                 json={"result": "SUCCESS", "redirect": "/practice/solution/54275285/"},

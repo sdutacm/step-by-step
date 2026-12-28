@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import re
 from datetime import datetime
 from typing import Any
@@ -43,12 +44,13 @@ _OPENJUDGE_LANGUAGES: list[LanguageOption] = [
 
 
 def _map_openjudge_verdict(raw: str) -> Verdict:
-    text = raw.strip().lower()
+    cleaned = re.sub(r"^(?:状态|status)\s*[:：]\s*", "", raw.strip(), flags=re.IGNORECASE)
+    text = cleaned.strip().lower()
     if not text or "waiting" in text or "pending" in text:
         return Verdict.PENDING
     if "compiling" in text or "running" in text or "judging" in text:
         return Verdict.JUDGING
-    if text == "accepted":
+    if text == "accepted" or "accepted" in text:
         return Verdict.AC
     if "wrong answer" in text:
         return Verdict.WA
@@ -276,7 +278,10 @@ class OpenJudgeAdapter(BaseAdapter):
                 payload[str(name)] = str(inp.get("value") or "")
         payload["problemNumber"] = pid
         payload["language"] = req.language_id
-        payload["source"] = req.code
+        if payload.get("sourceEncode", "").lower() == "base64":
+            payload["source"] = base64.b64encode(req.code.encode("utf-8")).decode("ascii")
+        else:
+            payload["source"] = req.code
 
         resp = await self._http.post(
             submit_url,
